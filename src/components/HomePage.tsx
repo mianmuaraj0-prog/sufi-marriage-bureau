@@ -19,9 +19,11 @@ import {
 } from '../types/marriage';
 import {
   AGE_RANGE_OPTIONS,
+  BUREAU_CALL_NUMBERS,
   BUREAU_PHONE_DISPLAY,
   BUREAU_PHONE_TEL,
   BUREAU_STATISTICS,
+  BUREAU_WHATSAPP_DISPLAY,
   CITY_OPTIONS,
   EDUCATION_OPTIONS,
   PROFESSION_OPTIONS,
@@ -726,12 +728,17 @@ export function HomePage({
                       <span className="block text-xs text-[#10241C]/55">
                         Click to Call
                       </span>
-                      <a
-                        href={BUREAU_PHONE_TEL}
-                        className="font-semibold text-[#0A2E22] hover:text-[#7A1724] tabular-nums"
-                      >
-                        {BUREAU_PHONE_DISPLAY}
-                      </a>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5 tabular-nums">
+                        {BUREAU_CALL_NUMBERS.map((num) => (
+                          <a
+                            key={num.display}
+                            href={num.tel}
+                            className="font-semibold text-[#0A2E22] hover:text-[#7A1724]"
+                          >
+                            {num.display}
+                          </a>
+                        ))}
+                      </div>
                     </div>
                   </div>
                   <div className="flex items-start gap-3">
@@ -748,7 +755,7 @@ export function HomePage({
                         rel="noopener noreferrer"
                         className="font-semibold text-[#0A2E22] hover:text-[#7A1724] tabular-nums"
                       >
-                        {BUREAU_PHONE_DISPLAY}
+                        {BUREAU_WHATSAPP_DISPLAY}
                       </a>
                     </div>
                   </div>

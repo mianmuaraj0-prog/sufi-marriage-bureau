@@ -71,8 +71,20 @@ export function Navbar({currentPage, onNavigate}: NavbarProps) {
           })}
         </nav>
 
-        {/* Zone 3: Single Primary Action & Mobile Hamburger */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Zone 3: Primary Actions & Mobile Hamburger */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => handleNav('admin')}
+            className={`hidden sm:inline-flex items-center justify-center px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+              currentPage === 'admin'
+                ? 'bg-[#0A2E22] text-[#E8C86E] border-[#0A2E22]'
+                : 'text-[#0A2E22] border-[#0A2E22]/20 hover:bg-[#0A2E22]/5'
+            }`}
+          >
+            Admin
+          </button>
+
           <button
             type="button"
             onClick={() => handleNav('register')}
@@ -162,6 +174,19 @@ export function Navbar({currentPage, onNavigate}: NavbarProps) {
                 <span className="font-urdu text-base leading-none">
                   آج ہی رجسٹر کریں
                 </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleNav('admin')}
+                className={`w-full min-h-[46px] px-4 py-2.5 flex items-center justify-between text-sm font-semibold rounded-xl border transition-colors cursor-pointer ${
+                  currentPage === 'admin'
+                    ? 'bg-[#0A2E22] text-[#E8C86E] border-[#0A2E22]'
+                    : 'bg-white text-[#0A2E22] border-[#0A2E22]/15'
+                }`}
+              >
+                <span>Admin Dashboard</span>
+                <ChevronRight className="w-4 h-4 opacity-50" />
               </button>
 
               <div className="pt-3 mt-2 border-t border-[#0A2E22]/10 grid grid-cols-2 gap-3">

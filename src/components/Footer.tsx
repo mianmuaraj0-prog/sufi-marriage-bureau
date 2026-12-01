@@ -2,8 +2,8 @@ import React from 'react';
 import {Phone, MessageCircle, Sparkles} from 'lucide-react';
 import {PageId} from '../types/marriage';
 import {
-  BUREAU_PHONE_DISPLAY,
-  BUREAU_PHONE_TEL,
+  BUREAU_CALL_NUMBERS,
+  BUREAU_WHATSAPP_DISPLAY,
   buildWhatsAppUrl,
 } from '../data/profiles';
 
@@ -118,6 +118,15 @@ export function Footer({onNavigate, onReplayIntro}: FooterProps) {
                     Contact Us
                   </button>
                 </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('admin')}
+                    className="text-[#E8C86E]/90 hover:text-white transition-colors cursor-pointer"
+                  >
+                    Admin Dashboard
+                  </button>
+                </li>
               </ul>
             </div>
           </div>
@@ -128,16 +137,20 @@ export function Footer({onNavigate, onReplayIntro}: FooterProps) {
               Direct Contact
             </div>
             <div className="space-y-2 text-[#FAF9F5]/85 tabular-nums">
-              <div>
-                <a
-                  href={BUREAU_PHONE_TEL}
-                  className="inline-flex items-center gap-2 hover:text-[#E8C86E] transition-colors"
-                >
-                  <Phone className="w-4 h-4 text-[#E8C86E]" />
-                  <span>Phone: {BUREAU_PHONE_DISPLAY}</span>
-                </a>
-              </div>
-              <div>
+              {BUREAU_CALL_NUMBERS.map((num, idx) => (
+                <div key={num.display}>
+                  <a
+                    href={num.tel}
+                    className="inline-flex items-center gap-2 hover:text-[#E8C86E] transition-colors"
+                  >
+                    <Phone className="w-4 h-4 text-[#E8C86E]" />
+                    <span>
+                      {idx === 0 ? 'Call' : 'Phone'}: {num.display}
+                    </span>
+                  </a>
+                </div>
+              ))}
+              <div className="pt-1">
                 <a
                   href={buildWhatsAppUrl(
                     'Assalam-o-Alaikum, I would like to inquire about Sufi Marriage Bureau.'
@@ -147,7 +160,7 @@ export function Footer({onNavigate, onReplayIntro}: FooterProps) {
                   className="inline-flex items-center gap-2 hover:text-[#E8C86E] transition-colors"
                 >
                   <MessageCircle className="w-4 h-4 text-[#E8C86E]" />
-                  <span>WhatsApp: {BUREAU_PHONE_DISPLAY}</span>
+                  <span>WhatsApp: {BUREAU_WHATSAPP_DISPLAY}</span>
                 </a>
               </div>
             </div>
@@ -156,7 +169,10 @@ export function Footer({onNavigate, onReplayIntro}: FooterProps) {
 
         <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#FAF9F5]/65 tabular-nums">
           <p>© 2026 Sufi Marriage Bureau</p>
-          <p>Phone: {BUREAU_PHONE_DISPLAY} · WhatsApp: {BUREAU_PHONE_DISPLAY}</p>
+          <p className="text-center">
+            Call: 0341-6313726 · 0308-8402832 · 0342-6313726 · WhatsApp:{' '}
+            {BUREAU_WHATSAPP_DISPLAY}
+          </p>
         </div>
       </div>
     </footer>

@@ -1,5 +1,12 @@
 import React, {useState} from 'react';
-import {CheckCircle2, MessageCircle, ShieldCheck} from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Loader2,
+  Mail,
+  MessageCircle,
+  ShieldCheck,
+} from 'lucide-react';
 import {MatrimonialProfile, PageId, ProfileGender} from '../types/marriage';
 import {
   BUREAU_PHONE_DISPLAY,
@@ -8,6 +15,11 @@ import {
   PROFESSION_OPTIONS,
   buildWhatsAppUrl,
 } from '../data/profiles';
+import {NOTIFICATION_EMAIL} from '../firebase';
+import {
+  SubmitRegistrationResult,
+  submitRegistration,
+} from '../services/registrationService';
 
 interface RegistrationFormCardProps {
   onRegisterProfile: (profile: MatrimonialProfile) => void;
@@ -20,7 +32,7 @@ interface FormState {
   fullName: string;
   age: string;
   height: string;
-  maritalStatus: 'Never Married' | 'Divorced' | 'Widowed';
+  maritalStatus: 'Single' | 'Divorced' | 'Widowed';
   city: string;
   area: string;
   education: string;
@@ -34,6 +46,7 @@ interface FormState {
   residence: string;
   partnerPreference: string;
   guardianPhone: string;
+  guardianEmail: string;
   consent: boolean;
 }
 
@@ -42,7 +55,7 @@ const INITIAL_FORM: FormState = {
   fullName: '',
   age: '',
   height: '',
-  maritalStatus: 'Never Married',
+  maritalStatus: 'Single',
   city: 'Lahore',
   area: '',
   education: '',
@@ -56,6 +69,7 @@ const INITIAL_FORM: FormState = {
   residence: '',
   partnerPreference: '',
   guardianPhone: '',
+  guardianEmail: '',
   consent: false,
 };
 
@@ -66,12 +80,20 @@ export function RegistrationFormCard({
 }: RegistrationFormCardProps) {
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [submittedProfile, setSubmittedProfile] =
-    useState<MatrimonialProfile | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submittedData, setSubmittedData] = useState<{
+    profile: MatrimonialProfile;
+    guardianPhone: string;
+    guardianEmail: string;
+    result: SubmitRegistrationResult;
+  } | null>(null);
 
   const validate = (): boolean => {
     const nextErrors: Record<string, string> = {};
-    if (!form.fullName.trim()) nextErrors.fullName = 'Please enter candidate name.';
+    if (!form.fullName.trim() || form.fullName.trim().length < 2) {
+      nextErrors.fullName = 'Please enter candidate name (at least 2 characters).';
+    }
     const ageNum = Number(form.age);
     if (!form.age || Number.isNaN(ageNum) || ageNum < 18 || ageNum > 65) {
       nextErrors.age = 'Enter a valid age between 18 and 65.';
@@ -84,13 +106,20 @@ export function RegistrationFormCard({
     if (!form.fatherOccupation.trim()) {
       nextErrors.fatherOccupation = 'Enter father’s occupation.';
     }
-    if (!form.partnerPreference.trim()) {
-      nextErrors.partnerPreference = 'Describe desired partner expectations.';
+    if (form.partnerPreference.trim().length < 5) {
+      nextErrors.partnerPreference =
+        'Describe desired partner expectations (at least 5 characters).';
     }
     const cleanPhone = form.guardianPhone.replace(/[\s-]/g, '');
     if (!/^(\+92|0)?3\d{9}$/.test(cleanPhone)) {
       nextErrors.guardianPhone =
-        'Enter a valid Pakistani mobile number (e.g. 0308-8402832).';
+        'Enter a valid Pakistani mobile number (e.g. 0341-6313726).';
+    }
+    if (
+      form.guardianEmail.trim() &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.guardianEmail.trim())
+    ) {
+      nextErrors.guardianEmail = 'Enter a valid email address or leave blank.';
     }
     if (!form.consent) {
       nextErrors.consent = 'Please confirm guardian approval and privacy consent.';
@@ -99,48 +128,82 @@ export function RegistrationFormCard({
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (isSubmitting || !validate()) return;
+
+    setIsSubmitting(true);
+    setSubmitError(null);
 
     const codePrefix = form.gender === 'bride' ? 'SMB-B' : 'SMB-G';
-    const randomDigits = Math.floor(300 + Math.random() * 699);
+    const uniqueDigits = `${Math.floor(300 + Math.random() * 699)}${String(Date.now()).slice(-2)}`;
     const newProfile: MatrimonialProfile = {
-      id: `${codePrefix}${randomDigits}`,
+      id: `${codePrefix}${uniqueDigits}`,
       gender: form.gender,
-      displayName: form.fullName.trim(),
+      displayName: form.fullName.trim().slice(0, 80),
       age: Number(form.age),
-      height: form.height.trim(),
+      height: form.height.trim().slice(0, 20),
       city: form.city,
-      area: form.area.trim(),
+      area: form.area.trim().slice(0, 80),
       maritalStatus: form.maritalStatus,
-      education: form.education.trim(),
+      education: form.education.trim().slice(0, 120),
       educationCategory: form.educationCategory,
-      profession: form.profession.trim(),
+      profession: form.profession.trim().slice(0, 120),
       professionCategory: form.professionCategory,
-      caste: form.caste.trim(),
+      caste: form.caste.trim().slice(0, 50),
       sect: form.sect,
-      fatherOccupation: form.fatherOccupation.trim(),
-      siblings: form.siblings.trim() || 'Shared upon guardian introduction',
-      residence: form.residence.trim() || `${form.area.trim()}, ${form.city}`,
-      partnerPreference: form.partnerPreference.trim(),
+      fatherOccupation: form.fatherOccupation.trim().slice(0, 120),
+      siblings:
+        form.siblings.trim().slice(0, 120) || 'Shared upon guardian introduction',
+      residence:
+        form.residence.trim().slice(0, 140) ||
+        `${form.area.trim()}, ${form.city}`,
+      partnerPreference: form.partnerPreference.trim().slice(0, 600),
       verifiedDate: 'December 2026',
       isNewSubmission: true,
     };
 
-    onRegisterProfile(newProfile);
-    setSubmittedProfile(newProfile);
+    try {
+      const result = await submitRegistration({
+        profile: newProfile,
+        guardianPhone: form.guardianPhone.trim(),
+        guardianEmail: form.guardianEmail.trim() || undefined,
+      });
+
+      onRegisterProfile(newProfile);
+      setSubmittedData({
+        profile: newProfile,
+        guardianPhone: form.guardianPhone.trim(),
+        guardianEmail: form.guardianEmail.trim(),
+        result,
+      });
+    } catch (err) {
+      console.error('Registration submission error:', err);
+      setSubmitError(
+        'Could not complete registration right now. Please try again or contact 0341-6313726 on WhatsApp.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  if (submittedProfile) {
+  if (submittedData) {
+    const {profile: submittedProfile, guardianPhone, guardianEmail, result} =
+      submittedData;
     const whatsappMessage = `Assalam-o-Alaikum Sufi Marriage Bureau, I have registered Profile ${submittedProfile.id} (${submittedProfile.gender.toUpperCase()}):
 Name: ${submittedProfile.displayName}
 Age: ${submittedProfile.age} | Height: ${submittedProfile.height}
+Marital Status: ${submittedProfile.maritalStatus}
 City: ${submittedProfile.city} (${submittedProfile.area})
 Education: ${submittedProfile.education}
 Profession: ${submittedProfile.profession}
 Caste/Sect: ${submittedProfile.caste} (${submittedProfile.sect})
-Guardian Contact: ${form.guardianPhone}`;
+Father Occupation: ${submittedProfile.fatherOccupation}
+Guardian Contact: ${guardianPhone}${guardianEmail ? `\nGuardian Email: ${guardianEmail}` : ''}`;
+
+    const mailtoHref = `mailto:${NOTIFICATION_EMAIL}?subject=${encodeURIComponent(
+      `New ${submittedProfile.gender === 'bride' ? 'Bride' : 'Groom'} Registration: ${submittedProfile.id} — ${submittedProfile.displayName}`
+    )}&body=${encodeURIComponent(whatsappMessage)}`;
 
     return (
       <div className="bg-white border border-[#0A2E22]/15 rounded-2xl p-6 sm:p-12 text-center">
@@ -156,10 +219,26 @@ Guardian Contact: ${form.guardianPhone}`;
           <span className="font-semibold text-[#0A2E22] tabular-nums">
             {submittedProfile.id}
           </span>
-          . It is now listed in our directory with guardian contact kept strictly confidential. Forward it to our WhatsApp desk for priority verification.
+          . Your submission has been saved in our bureau records and queued for{' '}
+          <strong className="text-[#0A2E22]">{NOTIFICATION_EMAIL}</strong>.
         </p>
 
-        <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
+        <div className="mt-5 max-w-xl mx-auto rounded-xl border border-[#0A2E22]/12 bg-[#FAF9F5] px-4 py-3 text-xs sm:text-sm text-[#10241C]/80 flex items-center justify-center gap-2">
+          <Mail className="w-4 h-4 text-[#7A1724] shrink-0" />
+          {result.emailDelivered ? (
+            <span>
+              Copy sent automatically to{' '}
+              <strong className="text-[#0A2E22]">{NOTIFICATION_EMAIL}</strong>.
+            </span>
+          ) : (
+            <span>
+              Saved in our Admin Dashboard. Send your dossier directly on WhatsApp or email copy to{' '}
+              <strong className="text-[#0A2E22]">{NOTIFICATION_EMAIL}</strong> below.
+            </span>
+          )}
+        </div>
+
+        <div className="mt-7 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-3">
           <a
             href={buildWhatsAppUrl(whatsappMessage)}
             target="_blank"
@@ -169,6 +248,15 @@ Guardian Contact: ${form.guardianPhone}`;
             <MessageCircle className="w-4 h-4 text-[#D8B45A]" />
             Send Dossier to WhatsApp ({BUREAU_PHONE_DISPLAY})
           </a>
+          {!result.emailDelivered && (
+            <a
+              href={mailtoHref}
+              className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 text-sm sm:text-base font-semibold text-[#7A1724] border border-[#7A1724]/30 hover:bg-[#7A1724]/5 active:scale-[0.98] rounded-xl transition-all"
+            >
+              <Mail className="w-4 h-4" />
+              Send Email Copy
+            </a>
+          )}
           <button
             type="button"
             onClick={() =>
@@ -176,14 +264,14 @@ Guardian Contact: ${form.guardianPhone}`;
             }
             className="min-h-[48px] px-6 text-sm sm:text-base font-semibold text-[#0A2E22] border border-[#0A2E22]/25 hover:bg-[#0A2E22]/5 active:scale-[0.98] rounded-xl transition-all cursor-pointer"
           >
-            View in {submittedProfile.gender === 'bride' ? 'Bride' : 'Groom'} Directory
+            View {submittedProfile.gender === 'bride' ? 'Bride' : 'Groom'} Directory
           </button>
         </div>
 
         <button
           type="button"
           onClick={() => {
-            setSubmittedProfile(null);
+            setSubmittedData(null);
             setForm(INITIAL_FORM);
           }}
           className="mt-6 min-h-[44px] px-4 text-sm font-medium text-[#10241C]/65 hover:text-[#0A2E22] underline cursor-pointer"
@@ -320,7 +408,7 @@ Guardian Contact: ${form.guardianPhone}`;
               }
               className="w-full min-h-[46px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
             >
-              <option value="Never Married">Never Married</option>
+              <option value="Single">Single</option>
               <option value="Divorced">Divorced</option>
               <option value="Widowed">Widowed</option>
             </select>
@@ -575,6 +663,31 @@ Guardian Contact: ${form.guardianPhone}`;
 
           <div>
             <label
+              htmlFor={`${idPrefix}-email`}
+              className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
+            >
+              Guardian Email (Optional, Private)
+            </label>
+            <input
+              id={`${idPrefix}-email`}
+              type="email"
+              inputMode="email"
+              value={form.guardianEmail}
+              onChange={(e) =>
+                setForm({...form, guardianEmail: e.target.value})
+              }
+              placeholder="family@example.com"
+              className="w-full min-h-[46px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
+            />
+            {errors.guardianEmail && (
+              <p className="mt-1 text-xs text-red-700">
+                {errors.guardianEmail}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
               htmlFor={`${idPrefix}-siblings`}
               className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
             >
@@ -650,6 +763,13 @@ Guardian Contact: ${form.guardianPhone}`;
           <p className="text-xs text-red-700">{errors.consent}</p>
         )}
 
+        {submitError && (
+          <div className="flex items-start gap-2.5 rounded-xl border border-red-700/25 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+            <span>{submitError}</span>
+          </div>
+        )}
+
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-2 text-xs text-[#10241C]/65">
             <ShieldCheck className="w-4 h-4 text-[#0A2E22] shrink-0" />
@@ -657,9 +777,17 @@ Guardian Contact: ${form.guardianPhone}`;
           </div>
           <button
             type="submit"
-            className="w-full sm:w-auto min-h-[50px] px-8 text-base font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] active:scale-[0.98] rounded-xl transition-all duration-150 cursor-pointer whitespace-nowrap"
+            disabled={isSubmitting}
+            className="w-full sm:w-auto min-h-[50px] px-8 inline-flex items-center justify-center gap-2 text-base font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] disabled:opacity-60 active:scale-[0.98] rounded-xl transition-all duration-150 cursor-pointer whitespace-nowrap"
           >
-            Submit Registration
+            {isSubmitting ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Submitting Registration...
+              </>
+            ) : (
+              'Submit Registration'
+            )}
           </button>
         </div>
       </div>

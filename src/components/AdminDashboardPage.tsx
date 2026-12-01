@@ -1,0 +1,839 @@
+import React, {useEffect, useMemo, useState} from 'react';
+import {User, onAuthStateChanged} from 'firebase/auth';
+import {
+  CheckCircle2,
+  Globe,
+  Loader2,
+  Lock,
+  LogOut,
+  Mail,
+  MessageCircle,
+  Phone,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react';
+import {
+  RegistrationStatus,
+  RegistrationSubmission,
+} from '../types/marriage';
+import {
+  ADMIN_EMAILS,
+  auth,
+  isAuthorizedAdminEmail,
+  signInWithAdminGoogle,
+  signOutAdmin,
+} from '../firebase';
+import {
+  deleteRegistrationRecord,
+  publishRegistrationToDirectory,
+  subscribeAllRegistrations,
+  unpublishFromDirectory,
+  updateRegistrationRecord,
+} from '../services/registrationService';
+import {IslamicDivider} from './IslamicOrnament';
+
+const STATUS_BADGE: Record<
+  RegistrationStatus,
+  {label: string; className: string}
+> = {
+  new: {
+    label: 'New Submission',
+    className: 'bg-[#7A1724]/10 text-[#7A1724] border-[#7A1724]/25',
+  },
+  reviewed: {
+    label: 'Reviewed',
+    className: 'bg-[#B88B28]/15 text-[#8A6512] border-[#B88B28]/30',
+  },
+  approved: {
+    label: 'Published to Directory',
+    className: 'bg-[#0A2E22]/10 text-[#0A2E22] border-[#0A2E22]/25',
+  },
+  archived: {
+    label: 'Archived',
+    className: 'bg-[#10241C]/8 text-[#10241C]/65 border-[#10241C]/15',
+  },
+};
+
+function toWhatsAppDigits(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.startsWith('0')) return `92${digits.slice(1)}`;
+  if (digits.startsWith('92')) return digits;
+  return `92${digits}`;
+}
+
+export function AdminDashboardPage() {
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  const [submissions, setSubmissions] = useState<RegistrationSubmission[]>([]);
+  const [loadingData, setLoadingData] = useState(false);
+  const [dataError, setDataError] = useState<string | null>(null);
+  const [emailConfigured, setEmailConfigured] = useState<boolean | null>(null);
+
+  const [genderFilter, setGenderFilter] = useState<'all' | 'bride' | 'groom'>(
+    'all'
+  );
+  const [statusFilter, setStatusFilter] = useState<'all' | RegistrationStatus>(
+    'all'
+  );
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const [notesDraft, setNotesDraft] = useState('');
+  const [busyActionId, setBusyActionId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
+
+  const isAuthorizedAdmin = Boolean(
+    user && user.emailVerified && isAuthorizedAdminEmail(user.email)
+  );
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (nextUser) => {
+      setUser(nextUser);
+      setAuthReady(true);
+    });
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    if (!authReady || !isAuthorizedAdmin) {
+      setSubmissions([]);
+      return;
+    }
+
+    setLoadingData(true);
+    setDataError(null);
+
+    const unsub = subscribeAllRegistrations(
+      (items) => {
+        setSubmissions(items);
+        setLoadingData(false);
+        setSelectedId((prev) => {
+          if (prev && items.some((i) => i.id === prev)) return prev;
+          return items[0]?.id ?? null;
+        });
+      },
+      (err) => {
+        console.error('Failed to load admin submissions:', err);
+        setDataError('Could not load submissions. Check admin permissions.');
+        setLoadingData(false);
+      }
+    );
+
+    fetch('/api/health')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: {emailConfigured?: boolean} | null) => {
+        if (data && typeof data.emailConfigured === 'boolean') {
+          setEmailConfigured(data.emailConfigured);
+        }
+      })
+      .catch(() => undefined);
+
+    return () => unsub();
+  }, [authReady, isAuthorizedAdmin]);
+
+  const filteredSubmissions = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return submissions.filter((item) => {
+      if (genderFilter !== 'all' && item.gender !== genderFilter) return false;
+      if (statusFilter !== 'all' && item.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        item.id.toLowerCase().includes(q) ||
+        item.displayName.toLowerCase().includes(q) ||
+        item.city.toLowerCase().includes(q) ||
+        item.area.toLowerCase().includes(q) ||
+        item.profession.toLowerCase().includes(q) ||
+        item.caste.toLowerCase().includes(q) ||
+        item.guardianPhone.toLowerCase().includes(q)
+      );
+    });
+  }, [submissions, genderFilter, statusFilter, searchQuery]);
+
+  const selectedSubmission = useMemo(
+    () =>
+      filteredSubmissions.find((s) => s.id === selectedId) ||
+      filteredSubmissions[0] ||
+      null,
+    [filteredSubmissions, selectedId]
+  );
+
+  useEffect(() => {
+    setNotesDraft(selectedSubmission?.adminNotes || '');
+    setConfirmDeleteId(null);
+  }, [selectedSubmission?.id, selectedSubmission?.adminNotes]);
+
+  const counts = useMemo(() => {
+    const brides = submissions.filter((s) => s.gender === 'bride').length;
+    const grooms = submissions.filter((s) => s.gender === 'groom').length;
+    const pending = submissions.filter((s) => s.status === 'new').length;
+    return {total: submissions.length, brides, grooms, pending};
+  }, [submissions]);
+
+  const showToast = (msg: string) => {
+    setFeedbackToast(msg);
+    window.setTimeout(() => {
+      setFeedbackToast((cur) => (cur === msg ? null : cur));
+    }, 3200);
+  };
+
+  const handleSignIn = async () => {
+    setAuthBusy(true);
+    setAuthError(null);
+    try {
+      await signInWithAdminGoogle();
+    } catch (err) {
+      console.error('Admin sign-in error:', err);
+      setAuthError('Sign-in was cancelled or blocked. Please try again.');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleStatusChange = async (
+    submission: RegistrationSubmission,
+    nextStatus: RegistrationStatus
+  ) => {
+    setBusyActionId(submission.id);
+    try {
+      if (nextStatus === 'approved') {
+        await publishRegistrationToDirectory(submission);
+        showToast(`Profile ${submission.id} published to public directory.`);
+      } else if (submission.status === 'approved') {
+        await unpublishFromDirectory(submission.id);
+        if (nextStatus !== 'reviewed') {
+          await updateRegistrationRecord(submission.id, {status: nextStatus});
+        }
+        showToast(`Profile ${submission.id} moved to ${nextStatus}.`);
+      } else {
+        await updateRegistrationRecord(submission.id, {status: nextStatus});
+        showToast(`Profile ${submission.id} status updated to ${nextStatus}.`);
+      }
+    } catch (err) {
+      console.error('Status update error:', err);
+      showToast('Could not update profile status.');
+    } finally {
+      setBusyActionId(null);
+    }
+  };
+
+  const handleSaveNotes = async (submission: RegistrationSubmission) => {
+    setBusyActionId(submission.id);
+    try {
+      await updateRegistrationRecord(submission.id, {adminNotes: notesDraft});
+      showToast(`Notes saved for ${submission.id}.`);
+    } catch (err) {
+      console.error('Save notes error:', err);
+      showToast('Could not save notes.');
+    } finally {
+      setBusyActionId(null);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    setBusyActionId(id);
+    try {
+      await deleteRegistrationRecord(id);
+      setConfirmDeleteId(null);
+      showToast(`Profile ${id} deleted.`);
+    } catch (err) {
+      console.error('Delete error:', err);
+      showToast('Could not delete profile.');
+    } finally {
+      setBusyActionId(null);
+    }
+  };
+
+  if (!authReady) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center p-8">
+        <Loader2 className="w-7 h-7 animate-spin text-[#0A2E22]" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="pb-20">
+        <section className="bg-[#0A2E22] text-[#FAF9F5] py-14 border-b border-[#D8B45A]/20">
+          <div className="max-w-3xl mx-auto px-4 sm:px-6 text-center">
+            <p className="font-urdu text-lg text-[#D8B45A]">
+              ایڈمن پورٹل — خفیہ پروفائل ریکارڈز
+            </p>
+            <h1 className="font-display text-4xl sm:text-5xl font-semibold text-white mt-2">
+              Admin Dashboard
+            </h1>
+            <IslamicDivider dark />
+            <p className="text-sm sm:text-base text-[#FAF9F5]/80 max-w-xl mx-auto">
+              Authorized matchmaker access for viewing submitted bride &amp; groom dossiers and confidential guardian contacts.
+            </p>
+          </div>
+        </section>
+
+        <section className="max-w-lg mx-auto px-4 -mt-7 relative z-10">
+          <div className="bg-white border border-[#0A2E22]/15 rounded-2xl p-8 text-center shadow-sm">
+            <div className="w-12 h-12 rounded-full bg-[#0A2E22]/10 text-[#0A2E22] flex items-center justify-center mx-auto">
+              <Lock className="w-6 h-6" />
+            </div>
+            <h2 className="font-display text-2xl font-semibold text-[#0A2E22] mt-4">
+              Administrator Sign-In
+            </h2>
+            <p className="mt-2 text-sm text-[#10241C]/75 leading-relaxed">
+              Sign in with your authorized bureau email (
+              <span className="font-semibold text-[#0A2E22]">
+                {ADMIN_EMAILS.join(' or ')}
+              </span>
+              ) to access all submitted bride and groom profiles.
+            </p>
+
+            {authError && (
+              <div className="mt-4 rounded-xl bg-red-50 border border-red-700/20 px-4 py-2.5 text-xs text-red-800">
+                {authError}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={handleSignIn}
+              disabled={authBusy}
+              className="mt-6 w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-6 text-sm font-semibold text-white bg-[#0A2E22] hover:bg-[#134635] disabled:opacity-60 rounded-xl transition-colors cursor-pointer"
+            >
+              {authBusy ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Signing in...
+                </>
+              ) : (
+                <>
+                  <ShieldCheck className="w-4 h-4 text-[#E8C86E]" />
+                  Sign in with Google
+                </>
+              )}
+            </button>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  if (!isAuthorizedAdmin) {
+    return (
+      <div className="min-h-[65vh] flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white border border-[#7A1724]/25 rounded-2xl p-8 text-center">
+          <ShieldAlert className="w-10 h-10 text-[#7A1724] mx-auto" />
+          <h1 className="font-display text-2xl font-semibold text-[#0A2E22] mt-3">
+            Access Restricted
+          </h1>
+          <p className="mt-2 text-sm text-[#10241C]/75 leading-relaxed">
+            Signed in as <strong>{user.email}</strong>. Only authorized administrator accounts (<strong>{ADMIN_EMAILS.join(', ')}</strong>) may view confidential submitted registrations.
+          </p>
+          <button
+            type="button"
+            onClick={() => signOutAdmin()}
+            className="mt-6 w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold text-[#7A1724] border border-[#7A1724]/30 hover:bg-[#7A1724]/5 rounded-xl cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+            Sign Out &amp; Switch Account
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="pb-20">
+      {/* Admin Header */}
+      <section className="bg-[#0A2E22] text-[#FAF9F5] py-10 border-b border-[#D8B45A]/25">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <p className="font-urdu text-lg text-[#E8C86E]">
+              صوفی میرج بیورو — ایڈمن ڈیش بورڈ
+            </p>
+            <h1 className="font-display text-3xl sm:text-4xl font-semibold text-white">
+              Submitted Profiles &amp; Inquiries
+            </h1>
+            <p className="mt-1 text-xs sm:text-sm text-[#FAF9F5]/75">
+              Signed in as <span className="text-[#E8C86E]">{user.email}</span>
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            {emailConfigured !== null && (
+              <div
+                className={`px-3.5 py-2 rounded-xl text-xs font-medium border flex items-center gap-2 ${
+                  emailConfigured
+                    ? 'bg-[#071D15]/70 border-[#E8C86E]/35 text-[#E8C86E]'
+                    : 'bg-[#7A1724]/40 border-[#E8C86E]/30 text-[#FAF9F5]'
+                }`}
+              >
+                <Mail className="w-3.5 h-3.5 shrink-0" />
+                {emailConfigured
+                  ? 'Automatic Email Alerts Active'
+                  : 'Add SMTP / Resend Secrets for Auto-Email'}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => signOutAdmin()}
+              className="min-h-[42px] inline-flex items-center gap-2 px-4 text-xs sm:text-sm font-semibold text-[#FAF9F5] border border-white/25 hover:bg-white/10 rounded-xl transition-colors cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+              Sign Out
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 space-y-6">
+        {feedbackToast && (
+          <div className="rounded-xl bg-[#0A2E22] text-[#FAF9F5] px-4 py-3 text-sm flex items-center gap-2 shadow-md">
+            <CheckCircle2 className="w-4 h-4 text-[#E8C86E] shrink-0" />
+            <span>{feedbackToast}</span>
+          </div>
+        )}
+
+        {/* KPI Cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-white border border-[#0A2E22]/12 rounded-2xl p-4 sm:p-5">
+            <div className="text-xs text-[#10241C]/60 font-medium">
+              Total Submitted
+            </div>
+            <div className="font-display text-3xl font-semibold text-[#0A2E22] mt-1 tabular-nums">
+              {counts.total}
+            </div>
+          </div>
+          <div className="bg-white border border-[#0A2E22]/12 rounded-2xl p-4 sm:p-5">
+            <div className="text-xs text-[#10241C]/60 font-medium">
+              Bride Profiles
+            </div>
+            <div className="font-display text-3xl font-semibold text-[#7A1724] mt-1 tabular-nums">
+              {counts.brides}
+            </div>
+          </div>
+          <div className="bg-white border border-[#0A2E22]/12 rounded-2xl p-4 sm:p-5">
+            <div className="text-xs text-[#10241C]/60 font-medium">
+              Groom Profiles
+            </div>
+            <div className="font-display text-3xl font-semibold text-[#0A2E22] mt-1 tabular-nums">
+              {counts.grooms}
+            </div>
+          </div>
+          <div className="bg-white border border-[#0A2E22]/12 rounded-2xl p-4 sm:p-5">
+            <div className="text-xs text-[#10241C]/60 font-medium">
+              New / Pending Review
+            </div>
+            <div className="font-display text-3xl font-semibold text-[#B88B28] mt-1 tabular-nums">
+              {counts.pending}
+            </div>
+          </div>
+        </div>
+
+        {/* Filters */}
+        <div className="bg-white border border-[#0A2E22]/15 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-2">
+            {(['all', 'bride', 'groom'] as const).map((g) => (
+              <button
+                key={g}
+                type="button"
+                onClick={() => setGenderFilter(g)}
+                className={`min-h-[40px] px-4 text-xs sm:text-sm font-semibold rounded-xl border transition-colors cursor-pointer ${
+                  genderFilter === g
+                    ? 'bg-[#0A2E22] text-white border-[#0A2E22]'
+                    : 'bg-[#FAF9F5] text-[#10241C] border-[#0A2E22]/15 hover:border-[#0A2E22]/35'
+                }`}
+              >
+                {g === 'all'
+                  ? 'All Categories'
+                  : g === 'bride'
+                    ? 'Bride Profiles'
+                    : 'Groom Profiles'}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1 lg:max-w-xl">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-[#0A2E22]/45 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search name, ID, city, profession, phone..."
+                className="w-full min-h-[42px] pl-10 pr-3.5 py-2 text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
+              />
+            </div>
+
+            <select
+              value={statusFilter}
+              onChange={(e) =>
+                setStatusFilter(e.target.value as 'all' | RegistrationStatus)
+              }
+              className="min-h-[42px] px-3.5 py-2 text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
+            >
+              <option value="all">All Statuses</option>
+              <option value="new">New</option>
+              <option value="reviewed">Reviewed</option>
+              <option value="approved">Published</option>
+              <option value="archived">Archived</option>
+            </select>
+          </div>
+        </div>
+
+        {dataError && (
+          <div className="rounded-xl bg-red-50 border border-red-700/20 px-4 py-3 text-sm text-red-800">
+            {dataError}
+          </div>
+        )}
+
+        {loadingData ? (
+          <div className="bg-white border border-[#0A2E22]/12 rounded-2xl p-12 text-center">
+            <Loader2 className="w-7 h-7 animate-spin text-[#0A2E22] mx-auto" />
+            <p className="mt-3 text-sm text-[#10241C]/70">
+              Loading submitted bride &amp; groom dossiers...
+            </p>
+          </div>
+        ) : filteredSubmissions.length === 0 ? (
+          <div className="bg-white border border-[#0A2E22]/12 rounded-2xl p-10 text-center">
+            <h2 className="font-display text-2xl font-semibold text-[#0A2E22]">
+              No Submitted Profiles Found
+            </h2>
+            <p className="mt-2 text-sm text-[#10241C]/70 max-w-md mx-auto">
+              New candidate registrations submitted through the form will appear here in real time with their private guardian numbers.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* List Column */}
+            <div className="lg:col-span-5 space-y-3">
+              {filteredSubmissions.map((item) => {
+                const isSelected = selectedSubmission?.id === item.id;
+                const badge = STATUS_BADGE[item.status];
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setSelectedId(item.id)}
+                    className={`w-full text-left p-4 rounded-2xl border transition-all cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#0A2E22] text-[#FAF9F5] border-[#0A2E22] shadow-md'
+                        : 'bg-white text-[#10241C] border-[#0A2E22]/12 hover:border-[#0A2E22]/35'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`text-xs font-semibold tabular-nums ${
+                          isSelected ? 'text-[#E8C86E]' : 'text-[#7A1724]'
+                        }`}
+                      >
+                        {item.id} ·{' '}
+                        {item.gender === 'bride' ? 'Bride' : 'Groom'}
+                      </span>
+                      <span
+                        className={`px-2.5 py-0.5 text-[11px] font-semibold rounded-full border ${
+                          isSelected
+                            ? 'bg-white/10 text-[#FAF9F5] border-white/20'
+                            : badge.className
+                        }`}
+                      >
+                        {badge.label}
+                      </span>
+                    </div>
+
+                    <div className="font-display text-xl font-semibold mt-1.5">
+                      {item.displayName}
+                    </div>
+                    <div
+                      className={`text-xs mt-1 ${
+                        isSelected ? 'text-[#FAF9F5]/80' : 'text-[#10241C]/70'
+                      }`}
+                    >
+                      {item.age} yrs · {item.city} ({item.area}) ·{' '}
+                      {item.profession}
+                    </div>
+                    <div
+                      className={`mt-2 pt-2 border-t text-xs flex items-center justify-between tabular-nums ${
+                        isSelected
+                          ? 'border-white/15 text-[#E8C86E]'
+                          : 'border-[#0A2E22]/10 text-[#0A2E22]'
+                      }`}
+                    >
+                      <span>Guardian: {item.guardianPhone}</span>
+                      <span className="opacity-75">
+                        {new Date(item.createdAtMs).toLocaleDateString()}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Detail Inspector Column */}
+            {selectedSubmission && (
+              <div className="lg:col-span-7 bg-white border border-[#0A2E22]/15 rounded-2xl overflow-hidden shadow-sm">
+                <div className="bg-[#FAF9F5] border-b border-[#0A2E22]/10 px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div className="text-xs font-semibold text-[#7A1724] tabular-nums">
+                      Dossier {selectedSubmission.id} ·{' '}
+                      {selectedSubmission.gender === 'bride'
+                        ? 'Bride Profile (دلہن)'
+                        : 'Groom Profile (دولہا)'}
+                    </div>
+                    <h2 className="font-display text-3xl font-semibold text-[#0A2E22] mt-0.5">
+                      {selectedSubmission.displayName}
+                    </h2>
+                    <p className="text-xs text-[#10241C]/65 mt-0.5 tabular-nums">
+                      Submitted{' '}
+                      {new Date(selectedSubmission.createdAtMs).toLocaleString()}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <select
+                      aria-label="Update profile status"
+                      disabled={busyActionId === selectedSubmission.id}
+                      value={selectedSubmission.status}
+                      onChange={(e) =>
+                        handleStatusChange(
+                          selectedSubmission,
+                          e.target.value as RegistrationStatus
+                        )
+                      }
+                      className="min-h-[42px] px-3 text-xs sm:text-sm font-semibold bg-white border border-[#0A2E22]/20 rounded-xl focus:outline-none focus:border-[#0A2E22]"
+                    >
+                      <option value="new">New Submission</option>
+                      <option value="reviewed">Reviewed</option>
+                      <option value="approved">Published to Directory</option>
+                      <option value="archived">Archived</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="p-6 space-y-6">
+                  {/* Confidential Guardian Contact Box */}
+                  <div className="rounded-xl bg-[#0A2E22] text-[#FAF9F5] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                      <div className="text-[11px] uppercase tracking-wider text-[#E8C86E] font-semibold">
+                        Confidential Guardian Contact
+                      </div>
+                      <div className="text-lg font-semibold mt-0.5 tabular-nums">
+                        {selectedSubmission.guardianPhone}
+                      </div>
+                      {selectedSubmission.guardianEmail && (
+                        <div className="text-xs text-[#FAF9F5]/80 mt-0.5">
+                          {selectedSubmission.guardianEmail}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a
+                        href={`https://wa.me/${toWhatsAppDigits(
+                          selectedSubmission.guardianPhone
+                        )}?text=${encodeURIComponent(
+                          `Assalam-o-Alaikum, this is Sufi Marriage Bureau regarding your registered profile ${selectedSubmission.id} (${selectedSubmission.displayName}).`
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-[42px] inline-flex items-center gap-1.5 px-4 text-xs sm:text-sm font-semibold bg-[#E8C86E] text-[#071D15] hover:bg-[#D8B45A] rounded-xl transition-colors"
+                      >
+                        <MessageCircle className="w-4 h-4" />
+                        WhatsApp
+                      </a>
+                      <a
+                        href={`tel:${selectedSubmission.guardianPhone.replace(/\s+/g, '')}`}
+                        className="min-h-[42px] inline-flex items-center gap-1.5 px-4 text-xs sm:text-sm font-semibold border border-white/25 text-white hover:bg-white/10 rounded-xl transition-colors"
+                      >
+                        <Phone className="w-4 h-4" />
+                        Call
+                      </a>
+                      {selectedSubmission.guardianEmail && (
+                        <a
+                          href={`mailto:${selectedSubmission.guardianEmail}?subject=${encodeURIComponent(
+                            `Sufi Marriage Bureau — Profile ${selectedSubmission.id}`
+                          )}`}
+                          className="min-h-[42px] inline-flex items-center gap-1.5 px-4 text-xs sm:text-sm font-semibold border border-white/25 text-white hover:bg-white/10 rounded-xl transition-colors"
+                        >
+                          <Mail className="w-4 h-4" />
+                          Email
+                        </a>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Structured Bio Grid */}
+                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
+                    <div>
+                      <dt className="text-xs text-[#10241C]/55">
+                        Age &amp; Height
+                      </dt>
+                      <dd className="font-medium text-[#0A2E22] tabular-nums">
+                        {selectedSubmission.age} years ·{' '}
+                        {selectedSubmission.height}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#10241C]/55">
+                        Marital Status
+                      </dt>
+                      <dd className="font-medium text-[#0A2E22]">
+                        {selectedSubmission.maritalStatus}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#10241C]/55">
+                        City &amp; Area
+                      </dt>
+                      <dd className="font-medium text-[#0A2E22]">
+                        {selectedSubmission.city} ({selectedSubmission.area})
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#10241C]/55">
+                        Caste &amp; Sect
+                      </dt>
+                      <dd className="font-medium text-[#0A2E22]">
+                        {selectedSubmission.caste} ({selectedSubmission.sect})
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#10241C]/55">Education</dt>
+                      <dd className="font-medium text-[#0A2E22]">
+                        {selectedSubmission.education}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#10241C]/55">Profession</dt>
+                      <dd className="font-medium text-[#0A2E22]">
+                        {selectedSubmission.profession}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#10241C]/55">
+                        Father’s Occupation
+                      </dt>
+                      <dd className="font-medium text-[#0A2E22]">
+                        {selectedSubmission.fatherOccupation}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#10241C]/55">Siblings</dt>
+                      <dd className="font-medium text-[#0A2E22]">
+                        {selectedSubmission.siblings}
+                      </dd>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <dt className="text-xs text-[#10241C]/55">Residence</dt>
+                      <dd className="font-medium text-[#0A2E22]">
+                        {selectedSubmission.residence}
+                      </dd>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <dt className="text-xs text-[#10241C]/55">
+                        Partner &amp; Family Expectations
+                      </dt>
+                      <dd className="mt-1 p-3 rounded-xl bg-[#FAF9F5] border border-[#0A2E22]/10 text-[#10241C]/85 leading-relaxed">
+                        {selectedSubmission.partnerPreference}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  {/* Admin Notes */}
+                  <div className="pt-4 border-t border-[#0A2E22]/10 space-y-2">
+                    <label
+                      htmlFor="admin-notes"
+                      className="block text-xs font-semibold text-[#0A2E22]"
+                    >
+                      Internal Matchmaker Notes (Private)
+                    </label>
+                    <textarea
+                      id="admin-notes"
+                      rows={2}
+                      value={notesDraft}
+                      onChange={(e) => setNotesDraft(e.target.value)}
+                      placeholder="Add verification call remarks, proposed matches, or follow-up dates..."
+                      className="w-full px-3.5 py-2.5 text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={busyActionId === selectedSubmission.id}
+                          onClick={() => handleSaveNotes(selectedSubmission)}
+                          className="min-h-[42px] px-4 text-xs sm:text-sm font-semibold text-[#0A2E22] border border-[#0A2E22]/25 hover:bg-[#0A2E22]/5 rounded-xl transition-colors cursor-pointer"
+                        >
+                          Save Notes
+                        </button>
+
+                        {selectedSubmission.status === 'approved' ? (
+                          <button
+                            type="button"
+                            disabled={busyActionId === selectedSubmission.id}
+                            onClick={() =>
+                              handleStatusChange(selectedSubmission, 'reviewed')
+                            }
+                            className="min-h-[42px] inline-flex items-center gap-1.5 px-4 text-xs sm:text-sm font-semibold text-[#7A1724] border border-[#7A1724]/30 hover:bg-[#7A1724]/5 rounded-xl transition-colors cursor-pointer"
+                          >
+                            <Globe className="w-4 h-4" />
+                            Unpublish from Directory
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={busyActionId === selectedSubmission.id}
+                            onClick={() =>
+                              handleStatusChange(selectedSubmission, 'approved')
+                            }
+                            className="min-h-[42px] inline-flex items-center gap-1.5 px-4 text-xs sm:text-sm font-semibold text-white bg-[#0A2E22] hover:bg-[#134635] rounded-xl transition-colors cursor-pointer"
+                          >
+                            <Globe className="w-4 h-4 text-[#E8C86E]" />
+                            Approve &amp; Publish to Directory
+                          </button>
+                        )}
+                      </div>
+
+                      {confirmDeleteId === selectedSubmission.id ? (
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={busyActionId === selectedSubmission.id}
+                            onClick={() => handleDelete(selectedSubmission.id)}
+                            className="min-h-[40px] px-3.5 text-xs font-semibold text-white bg-red-700 hover:bg-red-800 rounded-xl cursor-pointer"
+                          >
+                            Confirm Delete
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="min-h-[40px] px-3 text-xs font-medium text-[#10241C]/70 hover:text-[#0A2E22] cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setConfirmDeleteId(selectedSubmission.id)
+                          }
+                          className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 text-xs font-medium text-red-700 hover:bg-red-50 rounded-xl transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Delete
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

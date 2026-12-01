@@ -4,9 +4,16 @@ import {
   TestimonialItem,
 } from '../types/marriage';
 
-export const BUREAU_PHONE_DISPLAY = '0308-8402832';
-export const BUREAU_PHONE_TEL = 'tel:+923088402832';
-export const BUREAU_WHATSAPP_NUMBER = '923088402832';
+export const BUREAU_PHONE_DISPLAY = '0341-6313726';
+export const BUREAU_PHONE_TEL = 'tel:+923416313726';
+export const BUREAU_WHATSAPP_DISPLAY = '0341-6313726';
+export const BUREAU_WHATSAPP_NUMBER = '923416313726';
+
+export const BUREAU_CALL_NUMBERS = [
+  {display: '0341-6313726', tel: 'tel:+923416313726'},
+  {display: '0308-8402832', tel: 'tel:+923088402832'},
+  {display: '0342-6313726', tel: 'tel:+923426313726'},
+] as const;
 
 export function buildWhatsAppUrl(message: string): string {
   return `https://wa.me/${BUREAU_WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
@@ -91,7 +98,7 @@ export const INITIAL_PROFILES: MatrimonialProfile[] = [
     height: "5'4\"",
     city: 'Lahore',
     area: 'DHA Phase 5',
-    maritalStatus: 'Never Married',
+    maritalStatus: 'Single',
     education: 'MBBS, FCPS Part-1 (KEMU)',
     educationCategory: 'MBBS / Medical',
     profession: 'Medical Officer, Services Hospital',
@@ -113,7 +120,7 @@ export const INITIAL_PROFILES: MatrimonialProfile[] = [
     height: "5'5\"",
     city: 'Islamabad',
     area: 'Sector F-10',
-    maritalStatus: 'Never Married',
+    maritalStatus: 'Single',
     education: 'MS Computer Science (NUST)',
     educationCategory: 'Masters / MS',
     profession: 'Senior UX & Product Specialist',
@@ -135,7 +142,7 @@ export const INITIAL_PROFILES: MatrimonialProfile[] = [
     height: "5'3\"",
     city: 'Karachi',
     area: 'Clifton Block 4',
-    maritalStatus: 'Never Married',
+    maritalStatus: 'Single',
     education: 'BBA & MBA Finance (IBA Karachi)',
     educationCategory: 'CA / ACCA / MBA',
     profession: 'Corporate Relationship Manager',
@@ -157,7 +164,7 @@ export const INITIAL_PROFILES: MatrimonialProfile[] = [
     height: "5'4\"",
     city: 'Lahore',
     area: 'Model Town',
-    maritalStatus: 'Never Married',
+    maritalStatus: 'Single',
     education: 'M.Phil English & Hifz-ul-Quran',
     educationCategory: 'Islamic & Modern',
     profession: 'University Lecturer',
@@ -179,7 +186,7 @@ export const INITIAL_PROFILES: MatrimonialProfile[] = [
     height: "5'5\"",
     city: 'Rawalpindi',
     area: 'Bahria Town Phase 4',
-    maritalStatus: 'Never Married',
+    maritalStatus: 'Single',
     education: 'BDS (Dental Surgeon)',
     educationCategory: 'MBBS / Medical',
     profession: 'Dental Specialist (Private Clinic)',
@@ -201,7 +208,7 @@ export const INITIAL_PROFILES: MatrimonialProfile[] = [
     height: "5'3\"",
     city: 'Faisalabad',
     area: 'Peoples Colony',
-    maritalStatus: 'Never Married',
+    maritalStatus: 'Single',
     education: 'BS Architecture (NCA)',
     educationCategory: 'Bachelors / BS',
     profession: 'Interior & Heritage Architect',
@@ -223,7 +230,7 @@ export const INITIAL_PROFILES: MatrimonialProfile[] = [
     height: "5'6\"",
     city: 'Overseas',
     area: 'Manchester, UK (Lahore Origin)',
-    maritalStatus: 'Never Married',
+    maritalStatus: 'Single',
     education: 'MSc Clinical Pharmacy (UK)',
     educationCategory: 'Masters / MS',
     profession: 'NHS Clinical Pharmacist',
@@ -245,7 +252,7 @@ export const INITIAL_PROFILES: MatrimonialProfile[] = [
     height: "5'4\"",
     city: 'Multan',
     area: 'Model Town Multan',
-    maritalStatus: 'Never Married',
+    maritalStatus: 'Single',
     education: 'MS Economics',
     educationCategory: 'Masters / MS',
     profession: 'Assistant Director (Public Sector)',
@@ -278,7 +285,7 @@ export const INITIAL_PROFILES: MatrimonialProfile[] = [
     siblings: '1 Brother (Abroad), 2 Sisters (Married)',
     residence: 'Own House, Johar Town, Lahore',
     partnerPreference:
-      'Mature, compassionate, and sincere gentleman (never married or respectfully divorced without children) aged 30–37.',
+      'Mature, compassionate, and sincere gentleman (single or respectfully divorced without children) aged 30–37.',
     verifiedDate: 'November 2026',
   },
   {
@@ -289,7 +296,7 @@ export const INITIAL_PROFILES: MatrimonialProfile[] = [
     height: "5'3\"",
     city: 'Peshawar',
     area: 'Hayatabad Phase 3',
-    maritalStatus: 'Never Married',
+    maritalStatus: 'Single',
     education: 'BS Software Engineering',
     educationCategory: 'Bachelors / BS',
     profession: 'Frontend Product Engineer (Remote)',
@@ -313,7 +320,7 @@ export const INITIAL_PROFILES: MatrimonialProfile[] = [
     height: "5'11\"",
     city: 'Lahore',
     area: 'Gulberg III',
-    maritalStatus: 'Never Married',
+    maritalStatus: 'Single',
     education: 'MBA (LUMS) & BSc Engineering',
     educationCategory: 'CA / ACCA / MBA',
     profession: 'Director, Manufacturing & Export Group',
@@ -335,7 +342,7 @@ export const INITIAL_PROFILES: MatrimonialProfile[] = [
     height: "5'10\"",
     city: 'Islamabad',
     area: 'Sector E-11',
-    maritalStatus: 'Never Married',
+    maritalStatus: 'Single',
     education: 'MBBS, FCPS Cardiology',
     educationCategory: 'PhD / Specialist',
     profession: 'Consultant Cardiologist',
@@ -357,7 +364,7 @@ export const INITIAL_PROFILES: MatrimonialProfile[] = [
     height: "6'0\"",
     city: 'Overseas',
     area: 'Dubai, UAE (Karachi Origin)',
-    maritalStatus: 'Never Married',
+    maritalStatus: 'Single',
     education: 'Chartered Accountant (ICAP / ICAEW)',
     educationCategory: 'CA / ACCA / MBA',
     profession: 'Audit & Advisory Manager (Dubai)',
@@ -379,7 +386,7 @@ export const INITIAL_PROFILES: MatrimonialProfile[] = [
     height: "5'9\"",
     city: 'Lahore',
     area: 'Bahria Town',
-    maritalStatus: 'Never Married',
+    maritalStatus: 'Single',
     education: 'MS Artificial Intelligence (FAST)',
     educationCategory: 'Masters / MS',
     profession: 'Principal Software Architect',
@@ -401,7 +408,7 @@ export const INITIAL_PROFILES: MatrimonialProfile[] = [
     height: "5'11\"",
     city: 'Rawalpindi',
     area: 'Chaklala Scheme III',
-    maritalStatus: 'Never Married',
+    maritalStatus: 'Single',
     education: 'MSc Public Policy & CSS (PAS)',
     educationCategory: 'Masters / MS',
     profession: 'Assistant Commissioner (PAS)',
@@ -423,7 +430,7 @@ export const INITIAL_PROFILES: MatrimonialProfile[] = [
     height: "5'10\"",
     city: 'Karachi',
     area: 'DHA Phase 8',
-    maritalStatus: 'Never Married',
+    maritalStatus: 'Single',
     education: 'MBA Supply Chain (Canada)',
     educationCategory: 'CA / ACCA / MBA',
     profession: 'VP Operations, Pharma Distribution',
@@ -445,7 +452,7 @@ export const INITIAL_PROFILES: MatrimonialProfile[] = [
     height: "5'9\"",
     city: 'Sialkot',
     area: 'Cantt Sialkot',
-    maritalStatus: 'Never Married',
+    maritalStatus: 'Single',
     education: 'BS Commerce & Alimiyyah Diploma',
     educationCategory: 'Islamic & Modern',
     profession: 'Managing Partner, Surgical Exports',
@@ -478,7 +485,7 @@ export const INITIAL_PROFILES: MatrimonialProfile[] = [
     siblings: '1 Sister (Settled in Ottawa)',
     residence: 'Own Home in Mississauga & Islamabad',
     partnerPreference:
-      'Compassionate, educated bride (never married or divorced without children) open to settling in Canada.',
+      'Compassionate, educated bride (single or divorced without children) open to settling in Canada.',
     verifiedDate: 'November 2026',
   },
   {
@@ -489,7 +496,7 @@ export const INITIAL_PROFILES: MatrimonialProfile[] = [
     height: "5'10\"",
     city: 'Faisalabad',
     area: 'Madina Town',
-    maritalStatus: 'Never Married',
+    maritalStatus: 'Single',
     education: 'MS Textile Engineering',
     educationCategory: 'Masters / MS',
     profession: 'General Manager Production',
@@ -511,7 +518,7 @@ export const INITIAL_PROFILES: MatrimonialProfile[] = [
     height: "6'0\"",
     city: 'Multan',
     area: 'DHA Multan',
-    maritalStatus: 'Never Married',
+    maritalStatus: 'Single',
     education: 'LLM Corporate Law (UK)',
     educationCategory: 'Masters / MS',
     profession: 'Partner, Corporate Law Chambers',

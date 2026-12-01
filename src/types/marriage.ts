@@ -5,7 +5,21 @@ export type PageId =
   | 'register'
   | 'stories'
   | 'about'
-  | 'contact';
+  | 'contact'
+  | 'admin';
+
+export type RegistrationStatus = 'new' | 'reviewed' | 'approved' | 'archived';
+export type EmailNotificationStatus = 'sent' | 'pending_config' | 'failed';
+
+export interface RegistrationSubmission extends MatrimonialProfile {
+  guardianPhone: string;
+  guardianEmail?: string;
+  status: RegistrationStatus;
+  emailNotificationStatus: EmailNotificationStatus;
+  adminNotes?: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
 
 export type ProfileGender = 'bride' | 'groom';
 
@@ -17,7 +31,7 @@ export interface MatrimonialProfile {
   height: string;
   city: string;
   area: string;
-  maritalStatus: 'Never Married' | 'Divorced' | 'Widowed';
+  maritalStatus: 'Single' | 'Divorced' | 'Widowed';
   education: string;
   educationCategory:
     | 'MBBS / Medical'

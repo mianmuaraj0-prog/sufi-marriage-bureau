@@ -1,8 +1,9 @@
 import React from 'react';
 import {Phone, MessageCircle, MapPin, Clock} from 'lucide-react';
 import {
-  BUREAU_PHONE_DISPLAY,
+  BUREAU_CALL_NUMBERS,
   BUREAU_PHONE_TEL,
+  BUREAU_WHATSAPP_DISPLAY,
   buildWhatsAppUrl,
 } from '../data/profiles';
 import {IslamicDivider} from './IslamicOrnament';
@@ -50,14 +51,19 @@ export function ContactPage() {
                     <Phone className="w-4 h-4 text-[#B88B28] mt-1 shrink-0" />
                     <div>
                       <span className="block text-xs text-[#10241C]/55">
-                        Official Call Line
+                        Official Call Lines
                       </span>
-                      <a
-                        href={BUREAU_PHONE_TEL}
-                        className="font-semibold text-[#0A2E22] hover:text-[#B88B28] tabular-nums"
-                      >
-                        {BUREAU_PHONE_DISPLAY}
-                      </a>
+                      <div className="flex flex-col gap-1 mt-0.5 tabular-nums">
+                        {BUREAU_CALL_NUMBERS.map((num) => (
+                          <a
+                            key={num.display}
+                            href={num.tel}
+                            className="font-semibold text-[#0A2E22] hover:text-[#B88B28]"
+                          >
+                            {num.display}
+                          </a>
+                        ))}
+                      </div>
                     </div>
                   </div>
                   <div className="flex items-start gap-3">
@@ -74,7 +80,7 @@ export function ContactPage() {
                         rel="noopener noreferrer"
                         className="font-semibold text-[#0A2E22] hover:text-[#B88B28] tabular-nums"
                       >
-                        {BUREAU_PHONE_DISPLAY} (Chat on WhatsApp)
+                        {BUREAU_WHATSAPP_DISPLAY} (Chat on WhatsApp)
                       </a>
                     </div>
                   </div>

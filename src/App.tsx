@@ -22,6 +22,9 @@ import {ContactPage} from './components/ContactPage';
 import {ProfileModal} from './components/ProfileModal';
 import {Footer} from './components/Footer';
 import {OpeningCeremonyIntro} from './components/OpeningCeremonyIntro';
+import {AdminDashboardPage} from './components/AdminDashboardPage';
+import {ErrorBoundary} from './components/ErrorBoundary';
+import {subscribePublicProfiles} from './services/registrationService';
 
 const STORAGE_KEY = 'sufi_marriage_custom_profiles_v1';
 
@@ -33,6 +36,7 @@ const PAGE_TITLES: Record<PageId, string> = {
   stories: 'Success Stories — Sufi Marriage Bureau Pakistan',
   about: 'About Us — Sufi Marriage Bureau Pakistan',
   contact: 'Contact Us — Sufi Marriage Bureau Pakistan',
+  admin: 'Admin Dashboard — Sufi Marriage Bureau Pakistan',
 };
 
 const PATH_TO_PAGE: Record<string, PageId> = {
@@ -43,6 +47,7 @@ const PATH_TO_PAGE: Record<string, PageId> = {
   '/stories': 'stories',
   '/about': 'about',
   '/contact': 'contact',
+  '/admin': 'admin',
 };
 
 const PAGE_TO_PATH: Record<PageId, string> = {
@@ -53,6 +58,7 @@ const PAGE_TO_PATH: Record<PageId, string> = {
   stories: '/stories',
   about: '/about',
   contact: '/contact',
+  admin: '/admin',
 };
 
 function getInitialPage(): PageId {
@@ -61,19 +67,30 @@ function getInitialPage(): PageId {
 }
 
 export default function App() {
-  const [showIntro, setShowIntro] = useState(true);
-  const [introKey, setIntroKey] = useState(0);
   const [currentPage, setCurrentPage] = useState<PageId>(getInitialPage);
+  const [showIntro, setShowIntro] = useState(() => getInitialPage() !== 'admin');
+  const [introKey, setIntroKey] = useState(0);
   const [customProfiles, setCustomProfiles] = useState<MatrimonialProfile[]>(
     () => {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        return raw ? (JSON.parse(raw) as MatrimonialProfile[]) : [];
+        if (!raw) return [];
+        const parsed = JSON.parse(raw) as MatrimonialProfile[];
+        return parsed.map((p) => ({
+          ...p,
+          maritalStatus:
+            (p.maritalStatus as string) === 'Never Married'
+              ? 'Single'
+              : p.maritalStatus,
+        }));
       } catch {
         return [];
       }
     }
   );
+  const [publicFirestoreProfiles, setPublicFirestoreProfiles] = useState<
+    MatrimonialProfile[]
+  >([]);
   const [selectedProfile, setSelectedProfile] =
     useState<MatrimonialProfile | null>(null);
   const [filters, setFilters] = useState<SearchFilters>({
@@ -84,7 +101,27 @@ export default function App() {
     professionCategory: 'All Professions',
   });
 
-  const allProfiles = [...customProfiles, ...INITIAL_PROFILES];
+  const allProfiles = React.useMemo(() => {
+    const merged = [
+      ...publicFirestoreProfiles,
+      ...customProfiles,
+      ...INITIAL_PROFILES,
+    ];
+    const seen = new Set<string>();
+    return merged.filter((p) => {
+      if (seen.has(p.id)) return false;
+      seen.add(p.id);
+      return true;
+    });
+  }, [publicFirestoreProfiles, customProfiles]);
+
+  useEffect(() => {
+    const unsub = subscribePublicProfiles(
+      (items) => setPublicFirestoreProfiles(items),
+      () => undefined
+    );
+    return () => unsub();
+  }, []);
 
   useEffect(() => {
     document.title = PAGE_TITLES[currentPage];
@@ -135,12 +172,13 @@ export default function App() {
   };
 
   return (
-    <MotionConfig reducedMotion="user">
-      <OpeningCeremonyIntro
-        key={introKey}
-        visible={showIntro}
-        onComplete={handleIntroComplete}
-      />
+    <ErrorBoundary>
+      <MotionConfig reducedMotion="user">
+        <OpeningCeremonyIntro
+          key={introKey}
+          visible={showIntro}
+          onComplete={handleIntroComplete}
+        />
 
       <div className="min-h-screen flex flex-col bg-[#FAF9F5] text-[#10241C] pb-[56px] lg:pb-0">
         <Navbar currentPage={currentPage} onNavigate={navigate} />
@@ -190,6 +228,8 @@ export default function App() {
           {currentPage === 'about' && <AboutPage onNavigate={navigate} />}
 
           {currentPage === 'contact' && <ContactPage />}
+
+          {currentPage === 'admin' && <AdminDashboardPage />}
         </main>
 
         <Footer onNavigate={navigate} onReplayIntro={handleReplayIntro} />
@@ -229,12 +269,13 @@ export default function App() {
           )}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label="Chat on WhatsApp 0308-8402832"
+          aria-label="Chat on WhatsApp 0341-6313726"
           className="hidden lg:flex fixed bottom-6 right-6 z-30 w-13 h-13 rounded-full bg-[#0A2E22] hover:bg-[#7A1724] text-[#E8C86E] border border-[#E8C86E]/55 shadow-lg items-center justify-center transition-all duration-150 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E8C86E]"
         >
           <MessageCircle className="w-6 h-6" />
         </a>
       </div>
-    </MotionConfig>
+      </MotionConfig>
+    </ErrorBoundary>
   );
 }

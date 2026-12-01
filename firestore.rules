@@ -1,0 +1,197 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 4 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedAdminEmail() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in ['islifeknowlage@gmail.com', 'mianmuaraj0@gmail.com'];
+    }
+
+    function isAdmin() {
+      return isVerifiedAdminEmail()
+        || (isSignedIn() && request.auth.token.email_verified == true && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidGender(val) {
+      return val is string && val in ['bride', 'groom'];
+    }
+
+    function isValidMaritalStatus(val) {
+      return val is string && val in ['Single', 'Divorced', 'Widowed', 'Never Married'];
+    }
+
+    function isValidEducationCategory(val) {
+      return val is string && val in [
+        'MBBS / Medical',
+        'Masters / MS',
+        'Bachelors / BS',
+        'CA / ACCA / MBA',
+        'PhD / Specialist',
+        'Islamic & Modern'
+      ];
+    }
+
+    function isValidProfessionCategory(val) {
+      return val is string && val in [
+        'Doctor / Medical',
+        'Engineer / IT',
+        'Business / Entrepreneur',
+        'Banker / Finance',
+        'Lecturer / Educator',
+        'Civil Services / Govt',
+        'Homemaker / Family'
+      ];
+    }
+
+    function isValidRegistrationStatus(val) {
+      return val is string && val in ['new', 'reviewed', 'approved', 'archived'];
+    }
+
+    function isValidEmailNotificationStatus(val) {
+      return val is string && val in ['sent', 'pending_config', 'failed'];
+    }
+
+    function isValidRegistration(data, docId) {
+      return data.keys().hasAll([
+          'id', 'gender', 'displayName', 'age', 'height', 'city', 'area',
+          'maritalStatus', 'education', 'educationCategory', 'profession',
+          'professionCategory', 'caste', 'sect', 'fatherOccupation',
+          'siblings', 'residence', 'partnerPreference', 'guardianPhone',
+          'verifiedDate', 'status', 'emailNotificationStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'gender', 'displayName', 'age', 'height', 'city', 'area',
+          'maritalStatus', 'education', 'educationCategory', 'profession',
+          'professionCategory', 'caste', 'sect', 'fatherOccupation',
+          'siblings', 'residence', 'partnerPreference', 'guardianPhone',
+          'guardianEmail', 'verifiedDate', 'status', 'emailNotificationStatus',
+          'adminNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == docId && data.id.size() >= 4 && data.id.size() <= 24
+        && isValidGender(data.gender)
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80
+        && data.age is number && data.age >= 18 && data.age <= 65
+        && data.height is string && data.height.size() >= 2 && data.height.size() <= 20
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 40
+        && data.area is string && data.area.size() >= 2 && data.area.size() <= 80
+        && isValidMaritalStatus(data.maritalStatus)
+        && data.education is string && data.education.size() >= 2 && data.education.size() <= 120
+        && isValidEducationCategory(data.educationCategory)
+        && data.profession is string && data.profession.size() >= 2 && data.profession.size() <= 120
+        && isValidProfessionCategory(data.professionCategory)
+        && data.caste is string && data.caste.size() >= 2 && data.caste.size() <= 50
+        && data.sect is string && data.sect.size() >= 2 && data.sect.size() <= 40
+        && data.fatherOccupation is string && data.fatherOccupation.size() >= 2 && data.fatherOccupation.size() <= 120
+        && data.siblings is string && data.siblings.size() >= 2 && data.siblings.size() <= 120
+        && data.residence is string && data.residence.size() >= 2 && data.residence.size() <= 140
+        && data.partnerPreference is string && data.partnerPreference.size() >= 5 && data.partnerPreference.size() <= 600
+        && data.guardianPhone is string && data.guardianPhone.size() >= 10 && data.guardianPhone.size() <= 20
+        && data.guardianPhone.matches('^(\\+92|0)?[0-9\\s\\-]{9,18}$')
+        && (!('guardianEmail' in data) || (data.guardianEmail is string && data.guardianEmail.size() <= 120))
+        && data.verifiedDate is string && data.verifiedDate.size() >= 3 && data.verifiedDate.size() <= 40
+        && isValidRegistrationStatus(data.status)
+        && isValidEmailNotificationStatus(data.emailNotificationStatus)
+        && (!('adminNotes' in data) || (data.adminNotes is string && data.adminNotes.size() <= 600))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicProfile(data, docId) {
+      return data.keys().hasAll([
+          'id', 'gender', 'displayName', 'age', 'height', 'city', 'area',
+          'maritalStatus', 'education', 'educationCategory', 'profession',
+          'professionCategory', 'caste', 'sect', 'fatherOccupation',
+          'siblings', 'residence', 'partnerPreference', 'verifiedDate',
+          'isNewSubmission', 'publishedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'gender', 'displayName', 'age', 'height', 'city', 'area',
+          'maritalStatus', 'education', 'educationCategory', 'profession',
+          'professionCategory', 'caste', 'sect', 'fatherOccupation',
+          'siblings', 'residence', 'partnerPreference', 'verifiedDate',
+          'isNewSubmission', 'publishedAt'
+        ])
+        && data.id is string && data.id == docId && data.id.size() >= 4 && data.id.size() <= 24
+        && isValidGender(data.gender)
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80
+        && data.age is number && data.age >= 18 && data.age <= 65
+        && data.height is string && data.height.size() >= 2 && data.height.size() <= 20
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 40
+        && data.area is string && data.area.size() >= 2 && data.area.size() <= 80
+        && isValidMaritalStatus(data.maritalStatus)
+        && data.education is string && data.education.size() >= 2 && data.education.size() <= 120
+        && isValidEducationCategory(data.educationCategory)
+        && data.profession is string && data.profession.size() >= 2 && data.profession.size() <= 120
+        && isValidProfessionCategory(data.professionCategory)
+        && data.caste is string && data.caste.size() >= 2 && data.caste.size() <= 50
+        && data.sect is string && data.sect.size() >= 2 && data.sect.size() <= 40
+        && data.fatherOccupation is string && data.fatherOccupation.size() >= 2 && data.fatherOccupation.size() <= 120
+        && data.siblings is string && data.siblings.size() >= 2 && data.siblings.size() <= 120
+        && data.residence is string && data.residence.size() >= 2 && data.residence.size() <= 140
+        && data.partnerPreference is string && data.partnerPreference.size() >= 5 && data.partnerPreference.size() <= 600
+        && data.verifiedDate is string && data.verifiedDate.size() >= 3 && data.verifiedDate.size() <= 40
+        && data.isNewSubmission is bool
+        && data.publishedAt is timestamp;
+    }
+
+    match /registrations/{registrationId} {
+      allow get: if isValidId(registrationId) && isAdmin();
+      allow list: if isVerifiedAdminEmail();
+      allow create: if isValidId(registrationId)
+        && isValidRegistration(incoming(), registrationId)
+        && incoming().status == 'new'
+        && !('adminNotes' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(registrationId)
+        && isAdmin()
+        && isValidRegistration(incoming(), registrationId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'emailNotificationStatus', 'adminNotes', 'updatedAt']);
+      allow delete: if isValidId(registrationId) && isAdmin();
+    }
+
+    match /publicProfiles/{profileId} {
+      allow get: if isValidId(profileId);
+      allow list: if true;
+      allow create: if isValidId(profileId)
+        && isAdmin()
+        && isValidPublicProfile(incoming(), profileId)
+        && incoming().publishedAt == request.time;
+      allow update: if isValidId(profileId)
+        && isAdmin()
+        && isValidPublicProfile(incoming(), profileId)
+        && incoming().id == existing().id
+        && incoming().publishedAt == request.time;
+      allow delete: if isValidId(profileId) && isAdmin();
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && request.auth.uid == adminUid;
+      allow list, write: if false;
+    }
+  }
+}

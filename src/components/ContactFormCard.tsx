@@ -22,7 +22,7 @@ export function ContactFormCard({idPrefix = 'contact'}: {idPrefix?: string}) {
     const cleanPhone = phone.replace(/[\s-]/g, '');
     if (!/^(\+92|0)?3\d{9}$/.test(cleanPhone)) {
       nextErrors.phone =
-        'Enter a valid Pakistani mobile number (e.g. 0308-8402832).';
+        'Enter a valid Pakistani mobile number (e.g. 0341-6313726).';
     }
     if (!message.trim()) nextErrors.message = 'Please enter your message.';
     setErrors(nextErrors);

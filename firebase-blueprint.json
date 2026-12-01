@@ -1,0 +1,373 @@
+{
+  "entities": {
+    "RegistrationSubmission": {
+      "title": "RegistrationSubmission",
+      "description": "Confidential matrimonial registration dossier submitted by a candidate or guardian, including private contact details accessible only to the bureau administrator.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Reference dossier code such as SMB-B412 or SMB-G518.",
+          "minLength": 4,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["bride", "groom"],
+          "description": "Whether the registration is for a bride or groom."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Candidate name or initials."
+        },
+        "age": {
+          "type": "number",
+          "description": "Candidate age in years (18-65)."
+        },
+        "height": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20,
+          "description": "Candidate height."
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "description": "City of residence."
+        },
+        "area": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Neighborhood or sector."
+        },
+        "maritalStatus": {
+          "type": "string",
+          "enum": ["Single", "Divorced", "Widowed"],
+          "description": "Current marital status."
+        },
+        "education": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Exact degree and institution."
+        },
+        "educationCategory": {
+          "type": "string",
+          "enum": [
+            "MBBS / Medical",
+            "Masters / MS",
+            "Bachelors / BS",
+            "CA / ACCA / MBA",
+            "PhD / Specialist",
+            "Islamic & Modern"
+          ]
+        },
+        "profession": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "professionCategory": {
+          "type": "string",
+          "enum": [
+            "Doctor / Medical",
+            "Engineer / IT",
+            "Business / Entrepreneur",
+            "Banker / Finance",
+            "Lecturer / Educator",
+            "Civil Services / Govt",
+            "Homemaker / Family"
+          ]
+        },
+        "caste": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 50,
+          "description": "Caste or biradri."
+        },
+        "sect": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "description": "Religious sect or maslak."
+        },
+        "fatherOccupation": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Father occupation summary."
+        },
+        "siblings": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Siblings summary."
+        },
+        "residence": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140,
+          "description": "Family residence overview."
+        },
+        "partnerPreference": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 600,
+          "description": "Desired partner and family expectations."
+        },
+        "guardianPhone": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 20,
+          "pattern": "^(\\+92|0)?[0-9\\s\\-]{9,18}$",
+          "description": "Confidential parent or guardian WhatsApp/mobile number."
+        },
+        "guardianEmail": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional guardian email address."
+        },
+        "verifiedDate": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40,
+          "description": "Submission month and year label."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "reviewed", "approved", "archived"],
+          "description": "Admin workflow status."
+        },
+        "emailNotificationStatus": {
+          "type": "string",
+          "enum": ["sent", "pending_config", "failed"],
+          "description": "Delivery state of the automated notification email."
+        },
+        "adminNotes": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Internal verification notes edited by admin."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the registration was submitted."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the registration was last updated."
+        }
+      },
+      "required": [
+        "id",
+        "gender",
+        "displayName",
+        "age",
+        "height",
+        "city",
+        "area",
+        "maritalStatus",
+        "education",
+        "educationCategory",
+        "profession",
+        "professionCategory",
+        "caste",
+        "sect",
+        "fatherOccupation",
+        "siblings",
+        "residence",
+        "partnerPreference",
+        "guardianPhone",
+        "verifiedDate",
+        "status",
+        "emailNotificationStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Sanitized public matrimonial listing approved by admin with all private contact PII removed.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["bride", "groom"]
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "age": {
+          "type": "number"
+        },
+        "height": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "area": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "maritalStatus": {
+          "type": "string",
+          "enum": ["Single", "Divorced", "Widowed"]
+        },
+        "education": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "educationCategory": {
+          "type": "string",
+          "enum": [
+            "Bachelors / BS",
+            "Masters / MS",
+            "Medical / MBBS / BDS",
+            "Engineering",
+            "CA / ACCA / Finance",
+            "PhD / Doctorate"
+          ]
+        },
+        "profession": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "professionCategory": {
+          "type": "string",
+          "enum": [
+            "Doctor / Medical",
+            "Software / IT",
+            "Business / Entrepreneur",
+            "Engineering",
+            "Banking / Finance",
+            "Education / Lecturer",
+            "Civil Service / Armed Forces"
+          ]
+        },
+        "caste": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 50
+        },
+        "sect": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "fatherOccupation": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "siblings": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "residence": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "partnerPreference": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 600
+        },
+        "verifiedDate": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "isNewSubmission": {
+          "type": "boolean"
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "gender",
+        "displayName",
+        "age",
+        "height",
+        "city",
+        "area",
+        "maritalStatus",
+        "education",
+        "educationCategory",
+        "profession",
+        "professionCategory",
+        "caste",
+        "sect",
+        "fatherOccupation",
+        "siblings",
+        "residence",
+        "partnerPreference",
+        "verifiedDate",
+        "isNewSubmission",
+        "publishedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized bureau administrator record managed via Firebase console.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/registrations/{registrationId}": {
+      "schema": {
+        "$ref": "#/entities/RegistrationSubmission"
+      },
+      "description": "Confidential submitted bride and groom registrations; create is open to public applicants with strict schema enforcement, while read/update/delete are strictly restricted to the verified bureau administrator."
+    },
+    "/publicProfiles/{profileId}": {
+      "schema": {
+        "$ref": "#/entities/PublicProfile"
+      },
+      "description": "Approved, PII-free public bride and groom directory profiles readable by all visitors and managed strictly by the bureau administrator."
+    },
+    "/admins/{adminUid}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Read-only admin role directory used alongside verified admin email checks."
+    }
+  }
+}
