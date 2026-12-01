@@ -1,0 +1,44 @@
+import React from 'react';
+import {MatrimonialProfile, PageId} from '../types/marriage';
+import {IslamicDivider} from './IslamicOrnament';
+import {RegistrationFormCard} from './RegistrationFormCard';
+import {RevealSection} from './MotionPrimitives';
+
+interface RegistrationPageProps {
+  onRegisterProfile: (profile: MatrimonialProfile) => void;
+  onNavigate: (page: PageId) => void;
+}
+
+export function RegistrationPage({
+  onRegisterProfile,
+  onNavigate,
+}: RegistrationPageProps) {
+  return (
+    <div className="pb-20">
+      <section className="bg-[#0A2E22] text-[#FAF9F5] py-14 border-b border-[#D8B45A]/20">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+          <p className="font-urdu text-lg sm:text-xl text-[#D8B45A]">
+            آج ہی رجسٹر کریں — اعتماد، رازداری اور بہترین رشتے
+          </p>
+          <h1 className="font-display text-4xl sm:text-5xl font-semibold text-white mt-3">
+            Matrimonial Registration Form
+          </h1>
+          <IslamicDivider dark />
+          <p className="text-sm sm:text-base text-[#FAF9F5]/80 max-w-2xl mx-auto leading-relaxed">
+            Submit your family rishta particulars securely. Guardian phone numbers are never displayed publicly and are used solely by our senior matchmakers.
+          </p>
+        </div>
+      </section>
+
+      <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 -mt-7 relative z-10">
+        <RevealSection>
+          <RegistrationFormCard
+            idPrefix="page-reg"
+            onRegisterProfile={onRegisterProfile}
+            onNavigate={onNavigate}
+          />
+        </RevealSection>
+      </section>
+    </div>
+  );
+}

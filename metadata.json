@@ -1,0 +1,6 @@
+{
+  "name": "Sufi Marriage Bureau Pakistan",
+  "description": "Find trusted bride and groom profiles through Sufi Marriage Bureau. Secure, professional and reliable marriage services across Pakistan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

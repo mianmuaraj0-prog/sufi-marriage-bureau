@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-urdu: "Noto Nastaliq Urdu", serif;
+  --color-emerald-deep: #071D15;
+  --color-emerald-forest: #0A2E22;
+  --color-crimson-royal: #7A1724;
+  --color-crimson-rose: #962231;
+  --color-gold-soft: #E8C86E;
+  --color-gold-champagne: #D8B45A;
+  --color-gold-burnished: #B88B28;
+  --color-ivory-canvas: #FAF9F5;
+  --color-ink-emerald: #10241C;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    background-color: #FAF9F5;
+    color: #10241C;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-urdu {
+    font-family: var(--font-urdu);
+    line-height: 2.2;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
