@@ -77,6 +77,22 @@ function buildWhatsAppAlertText(payload: RegistrationNotificationPayload): strin
   ].join('\n');
 }
 
+const WHATSAPP_REQUEST_TIMEOUT_MS = 4500;
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs = WHATSAPP_REQUEST_TIMEOUT_MS
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {...init, signal: controller.signal});
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function sendViaMetaCloud(
   toIntl: string,
   text: string
@@ -113,7 +129,7 @@ async function sendViaMetaCloud(
         text: {preview_url: false, body: text},
       };
 
-  const res = await fetch(
+  const res = await fetchWithTimeout(
     `https://graph.facebook.com/v21.0/${cleanPhoneId}/messages`,
     {
       method: 'POST',
@@ -149,7 +165,7 @@ async function sendViaTwilio(toIntl: string, text: string): Promise<boolean> {
   });
 
   const basicAuth = Buffer.from(`${sid}:${authToken}`).toString('base64');
-  const res = await fetch(
+  const res = await fetchWithTimeout(
     `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`,
     {
       method: 'POST',
@@ -178,7 +194,7 @@ async function sendViaUltraMsg(toIntl: string, text: string): Promise<boolean> {
     body: text,
   });
 
-  const res = await fetch(
+  const res = await fetchWithTimeout(
     `https://api.ultramsg.com/${encodeURIComponent(instanceId)}/messages/chat`,
     {
       method: 'POST',
@@ -204,7 +220,7 @@ async function sendViaCallMeBot(
     `+${target.international}`
   )}&text=${encodeURIComponent(text)}&apikey=${encodeURIComponent(apiKey)}`;
 
-  const res = await fetch(url, {method: 'GET'});
+  const res = await fetchWithTimeout(url, {method: 'GET'});
   if (!res.ok) {
     console.error('CallMeBot WhatsApp API failed with status', res.status);
     return false;

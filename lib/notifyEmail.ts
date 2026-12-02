@@ -241,6 +241,7 @@ export async function sendRegistrationNotificationEmail(
   const smtpPass = process.env.SMTP_PASS?.trim();
   const smtpHost = process.env.SMTP_HOST?.trim() || 'smtp.gmail.com';
   const smtpPort = Number(process.env.SMTP_PORT || '465');
+  const resendApiKey = process.env.RESEND_API_KEY?.trim();
 
   if (smtpUser && smtpPass) {
     try {
@@ -248,6 +249,9 @@ export async function sendRegistrationNotificationEmail(
         host: smtpHost,
         port: smtpPort,
         secure: smtpPort === 465,
+        connectionTimeout: 5000,
+        greetingTimeout: 5000,
+        socketTimeout: 6000,
         auth: {
           user: smtpUser,
           pass: smtpPass,
@@ -265,24 +269,28 @@ export async function sendRegistrationNotificationEmail(
       return {ok: true, delivered: true, provider: 'smtp'};
     } catch (err) {
       console.error('SMTP email delivery failed:', err);
-      return {
-        ok: true,
-        delivered: false,
-        provider: 'smtp',
-        reason: 'delivery_failed',
-        message: 'Email delivery failed on SMTP transport.',
-      };
+      if (!resendApiKey) {
+        return {
+          ok: true,
+          delivered: false,
+          provider: 'smtp',
+          reason: 'delivery_failed',
+          message: 'Email delivery failed on SMTP transport.',
+        };
+      }
     }
   }
 
-  const resendApiKey = process.env.RESEND_API_KEY?.trim();
   if (resendApiKey) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
     try {
+      const customFrom = process.env.RESEND_FROM_EMAIL?.trim();
       const fromAddress =
-        process.env.RESEND_FROM_EMAIL?.trim() ||
-        'Sufi Marriage Bureau <onboarding@resend.dev>';
+        customFrom || 'Sufi Marriage Bureau <onboarding@resend.dev>';
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
+        signal: controller.signal,
         headers: {
           Authorization: `Bearer ${resendApiKey}`,
           'Content-Type': 'application/json',
@@ -299,11 +307,15 @@ export async function sendRegistrationNotificationEmail(
       if (!response.ok) {
         const errText = await response.text();
         console.error('Resend API delivery failed:', errText);
+        const needsDomain = !customFrom && response.status === 403;
         return {
           ok: true,
           delivered: false,
           provider: 'resend',
           reason: 'delivery_failed',
+          message: needsDomain
+            ? 'Resend requires a verified RESEND_FROM_EMAIL domain or SMTP_USER/SMTP_PASS credentials.'
+            : 'Email delivery failed on Resend transport.',
         };
       }
 
@@ -315,7 +327,10 @@ export async function sendRegistrationNotificationEmail(
         delivered: false,
         provider: 'resend',
         reason: 'delivery_failed',
+        message: 'Email request timed out or failed.',
       };
+    } finally {
+      clearTimeout(timer);
     }
   }
 

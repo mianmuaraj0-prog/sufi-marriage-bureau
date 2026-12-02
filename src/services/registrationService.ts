@@ -256,8 +256,11 @@ export async function submitRegistration(
   input: SubmitRegistrationInput
 ): Promise<SubmitRegistrationResult> {
   const {profile, guardianPhone, whatsappNumber, guardianEmail} = input;
-  const trimmedPhone = guardianPhone.trim();
-  const trimmedWhatsapp = (whatsappNumber || guardianPhone).trim();
+  const trimmedPhone = guardianPhone.replace(/\s+/g, ' ').trim().slice(0, 20);
+  const trimmedWhatsapp = (whatsappNumber || guardianPhone)
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 20);
 
   let emailDelivered = false;
   let emailNotificationStatus: EmailNotificationStatus = 'pending_config';
@@ -265,9 +268,12 @@ export async function submitRegistration(
   let whatsappDeliveredCount = 0;
   let emailReason: string | undefined;
 
+  const controller = new AbortController();
+  const fetchTimer = setTimeout(() => controller.abort(), 8000);
   try {
     const response = await fetch('/api/notify-registration', {
       method: 'POST',
+      signal: controller.signal,
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({
         ...profile,
@@ -312,6 +318,8 @@ export async function submitRegistration(
     emailNotificationStatus = 'failed';
     whatsappNotificationStatus = 'failed';
     emailReason = 'network_error';
+  } finally {
+    clearTimeout(fetchTimer);
   }
 
   const docPath = `registrations/${profile.id}`;

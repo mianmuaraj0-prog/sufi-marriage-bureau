@@ -84,6 +84,7 @@ export function RegistrationFormCard({
   idPrefix = 'reg',
 }: RegistrationFormCardProps) {
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
+  const [sameWhatsappAsPhone, setSameWhatsappAsPhone] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -94,7 +95,7 @@ export function RegistrationFormCard({
     result: SubmitRegistrationResult;
   } | null>(null);
 
-  const validate = (): boolean => {
+  const validate = (): Record<string, string> => {
     const nextErrors: Record<string, string> = {};
     if (form.fullName.trim().length < 2) {
       nextErrors.fullName =
@@ -134,22 +135,26 @@ export function RegistrationFormCard({
       nextErrors.partnerPreference =
         'Describe desired partner expectations (at least 2 characters).';
     }
-    const cleanPhone = form.guardianPhone.trim().replace(/[\s-]/g, '');
+    const normalizedPhone = form.guardianPhone.replace(/\s+/g, ' ').trim();
+    const cleanPhone = normalizedPhone.replace(/[\s-]/g, '');
     const digitsOnly = cleanPhone.replace(/\D/g, '');
     if (
-      !/^(\+92|0092|0)?[0-9\s-]{9,18}$/.test(form.guardianPhone.trim()) ||
+      !/^(\+92|0092|0)?[0-9\s-]{9,18}$/.test(normalizedPhone) ||
       digitsOnly.length < 10 ||
-      digitsOnly.length > 14
+      digitsOnly.length > 14 ||
+      normalizedPhone.length > 20
     ) {
       nextErrors.guardianPhone =
         'Enter a valid Phone Number (e.g. 0341-6313726).';
     }
-    const cleanWa = form.whatsappNumber.trim().replace(/[\s-]/g, '');
+    const normalizedWa = form.whatsappNumber.replace(/\s+/g, ' ').trim();
+    const cleanWa = normalizedWa.replace(/[\s-]/g, '');
     const waDigitsOnly = cleanWa.replace(/\D/g, '');
     if (
-      !/^(\+92|0092|0)?[0-9\s-]{9,18}$/.test(form.whatsappNumber.trim()) ||
+      !/^(\+92|0092|0)?[0-9\s-]{9,18}$/.test(normalizedWa) ||
       waDigitsOnly.length < 10 ||
-      waDigitsOnly.length > 14
+      waDigitsOnly.length > 14 ||
+      normalizedWa.length > 20
     ) {
       nextErrors.whatsappNumber =
         'Enter a valid WhatsApp Number (e.g. 0308-8402832).';
@@ -166,19 +171,64 @@ export function RegistrationFormCard({
         'Please confirm guardian approval and privacy consent.';
     }
     setErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
+    return nextErrors;
+  };
+
+  const scrollToFirstError = (validationErrors: Record<string, string>) => {
+    const fieldOrder: Array<{key: string; elementId: string}> = [
+      {key: 'fullName', elementId: `${idPrefix}-name`},
+      {key: 'caste', elementId: `${idPrefix}-caste`},
+      {key: 'age', elementId: `${idPrefix}-age`},
+      {key: 'height', elementId: `${idPrefix}-height`},
+      {key: 'occupation', elementId: `${idPrefix}-occupation`},
+      {key: 'monthlyIncome', elementId: `${idPrefix}-income`},
+      {key: 'district', elementId: `${idPrefix}-district`},
+      {key: 'tehsil', elementId: `${idPrefix}-tehsil`},
+      {key: 'village', elementId: `${idPrefix}-village-trigger`},
+      {key: 'familyDetails', elementId: `${idPrefix}-family`},
+      {key: 'partnerPreference', elementId: `${idPrefix}-preference`},
+      {key: 'guardianPhone', elementId: `${idPrefix}-phone`},
+      {key: 'whatsappNumber', elementId: `${idPrefix}-whatsapp`},
+      {key: 'guardianEmail', elementId: `${idPrefix}-email`},
+      {key: 'consent', elementId: `${idPrefix}-consent`},
+    ];
+    for (const entry of fieldOrder) {
+      if (validationErrors[entry.key]) {
+        const el =
+          document.getElementById(entry.elementId) ||
+          (entry.key === 'village'
+            ? document.getElementById(`${idPrefix}-village-manual`)
+            : null);
+        if (el) {
+          el.scrollIntoView({behavior: 'smooth', block: 'center'});
+          el.focus({preventScroll: true});
+        }
+        break;
+      }
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting || !validate()) return;
+    if (isSubmitting) return;
+    const validationErrors = validate();
+    if (Object.keys(validationErrors).length > 0) {
+      scrollToFirstError(validationErrors);
+      return;
+    }
 
     setIsSubmitting(true);
     setSubmitError(null);
 
     const uniqueId = generateUniqueRegistrationId(form.gender);
-    const normalizedPhone = form.guardianPhone.trim().slice(0, 20);
-    const normalizedWhatsapp = form.whatsappNumber.trim().slice(0, 20);
+    const normalizedPhone = form.guardianPhone
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 20);
+    const normalizedWhatsapp = form.whatsappNumber
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 20);
     const trimmedEduDetails = form.educationDetails.trim().slice(0, 120);
 
     const newProfile: MatrimonialProfile = {
@@ -259,7 +309,13 @@ export function RegistrationFormCard({
           <div className="flex items-center justify-between gap-2">
             <span className="text-[#10241C]/65">Name</span>
             <span className="font-semibold text-[#0A2E22]">
-              {submittedProfile.displayName}
+              {submittedProfile.displayName} ({submittedProfile.age} yrs)
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[#10241C]/65">Education</span>
+            <span className="font-medium text-[#0A2E22] text-right">
+              {submittedProfile.education}
             </span>
           </div>
           <div className="flex items-center justify-between gap-2">
@@ -297,6 +353,8 @@ export function RegistrationFormCard({
             type="button"
             onClick={() => {
               setSubmittedData(null);
+              setSameWhatsappAsPhone(false);
+              setErrors({});
               setForm(INITIAL_FORM);
             }}
             className="min-h-[46px] px-6 text-sm font-semibold text-[#0A2E22] border border-[#0A2E22]/25 hover:bg-[#0A2E22]/5 active:scale-[0.98] rounded-xl transition-all cursor-pointer"
@@ -696,9 +754,16 @@ export function RegistrationFormCard({
                 type="tel"
                 inputMode="tel"
                 value={form.guardianPhone}
-                onChange={(e) =>
-                  setForm({...form, guardianPhone: e.target.value})
-                }
+                onChange={(e) => {
+                  const nextPhone = e.target.value;
+                  setForm((prev) => ({
+                    ...prev,
+                    guardianPhone: nextPhone,
+                    whatsappNumber: sameWhatsappAsPhone
+                      ? nextPhone
+                      : prev.whatsappNumber,
+                  }));
+                }}
                 placeholder="03XX-XXXXXXX"
                 className="w-full min-h-[46px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22] tabular-nums"
               />
@@ -717,29 +782,35 @@ export function RegistrationFormCard({
                 >
                   WhatsApp Number (Private) *
                 </label>
-                {form.guardianPhone.trim() && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setForm((prev) => ({
-                        ...prev,
-                        whatsappNumber: prev.guardianPhone,
-                      }))
-                    }
-                    className="text-[11px] font-semibold text-[#7A1724] hover:underline cursor-pointer"
-                  >
-                    Same as Phone
-                  </button>
-                )}
+                <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#7A1724] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={sameWhatsappAsPhone}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setSameWhatsappAsPhone(checked);
+                      if (checked) {
+                        setForm((prev) => ({
+                          ...prev,
+                          whatsappNumber: prev.guardianPhone,
+                        }));
+                      }
+                    }}
+                    className="h-3.5 w-3.5 accent-[#7A1724]"
+                  />
+                  <span>Same as Phone</span>
+                </label>
               </div>
               <input
                 id={`${idPrefix}-whatsapp`}
                 type="tel"
                 inputMode="tel"
                 value={form.whatsappNumber}
-                onChange={(e) =>
-                  setForm({...form, whatsappNumber: e.target.value})
-                }
+                onChange={(e) => {
+                  const nextWa = e.target.value;
+                  setSameWhatsappAsPhone(false);
+                  setForm((prev) => ({...prev, whatsappNumber: nextWa}));
+                }}
                 placeholder="03XX-XXXXXXX"
                 className="w-full min-h-[46px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22] tabular-nums"
               />
@@ -780,8 +851,12 @@ export function RegistrationFormCard({
 
       {/* Consent & Submit */}
       <div className="pt-6 border-t border-[#0A2E22]/10 space-y-5">
-        <label className="flex items-start gap-3 cursor-pointer py-1">
+        <label
+          htmlFor={`${idPrefix}-consent`}
+          className="flex items-start gap-3 cursor-pointer py-1"
+        >
           <input
+            id={`${idPrefix}-consent`}
             type="checkbox"
             checked={form.consent}
             onChange={(e) => setForm({...form, consent: e.target.checked})}
@@ -793,6 +868,15 @@ export function RegistrationFormCard({
         </label>
         {errors.consent && (
           <p className="text-xs text-red-700">{errors.consent}</p>
+        )}
+
+        {Object.keys(errors).length > 0 && (
+          <div className="flex items-start gap-2.5 rounded-xl border border-amber-700/25 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+            <span>
+              Please fill in all highlighted required fields above before submitting your registration.
+            </span>
+          </div>
         )}
 
         {submitError && (
