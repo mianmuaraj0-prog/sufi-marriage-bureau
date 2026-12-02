@@ -2,7 +2,7 @@
   "entities": {
     "RegistrationSubmission": {
       "title": "RegistrationSubmission",
-      "description": "Confidential matrimonial registration dossier submitted by a candidate or guardian, including private contact details accessible only to the bureau administrator.",
+      "description": "Confidential matrimonial registration dossier submitted by a candidate or guardian in local Punjab districts (Faisalabad, Nankana Sahib, Sheikhupura), including private contact details accessible only to the bureau administrator.",
       "type": "object",
       "properties": {
         "id": {
@@ -23,27 +23,21 @@
           "maxLength": 80,
           "description": "Candidate name or initials."
         },
+        "caste": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "description": "Caste or biradri."
+        },
         "age": {
           "type": "number",
           "description": "Candidate age in years (18-65)."
         },
         "height": {
           "type": "string",
-          "minLength": 2,
-          "maxLength": 20,
+          "minLength": 1,
+          "maxLength": 24,
           "description": "Candidate height."
-        },
-        "city": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 40,
-          "description": "City of residence."
-        },
-        "area": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 80,
-          "description": "Neighborhood or sector."
         },
         "maritalStatus": {
           "type": "string",
@@ -52,71 +46,76 @@
         },
         "education": {
           "type": "string",
-          "minLength": 2,
+          "enum": [
+            "Uneducated (ان پڑھ)",
+            "Primary",
+            "Middle",
+            "Matric",
+            "Intermediate",
+            "Graduate",
+            "Master"
+          ],
+          "description": "Education level."
+        },
+        "educationDetails": {
+          "type": "string",
           "maxLength": 120,
-          "description": "Exact degree and institution."
+          "description": "Optional degree or school details."
         },
-        "educationCategory": {
+        "occupation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Current occupation or livelihood."
+        },
+        "monthlyIncome": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Approximate monthly income in PKR."
+        },
+        "district": {
+          "type": "string",
+          "enum": ["Faisalabad", "Nankana Sahib", "Sheikhupura"],
+          "description": "District of residence."
+        },
+        "tehsil": {
           "type": "string",
           "enum": [
-            "MBBS / Medical",
-            "Masters / MS",
-            "Bachelors / BS",
-            "CA / ACCA / MBA",
-            "PhD / Specialist",
-            "Islamic & Modern"
-          ]
+            "Khurrianwala",
+            "Manawala",
+            "Shahkot",
+            "Sangla Hill",
+            "Safdarabad",
+            "Nankana Sahib",
+            "Sheikhupura",
+            "Faisalabad City",
+            "Muridke",
+            "Ferozewala"
+          ],
+          "description": "Tehsil or nearby city."
         },
-        "profession": {
+        "village": {
           "type": "string",
-          "minLength": 2,
-          "maxLength": 120
-        },
-        "professionCategory": {
-          "type": "string",
-          "enum": [
-            "Doctor / Medical",
-            "Engineer / IT",
-            "Business / Entrepreneur",
-            "Banker / Finance",
-            "Lecturer / Educator",
-            "Civil Services / Govt",
-            "Homemaker / Family"
-          ]
-        },
-        "caste": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 50,
-          "description": "Caste or biradri."
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Village or Chak Name."
         },
         "sect": {
           "type": "string",
-          "minLength": 2,
+          "minLength": 1,
           "maxLength": 40,
           "description": "Religious sect or maslak."
         },
-        "fatherOccupation": {
+        "familyDetails": {
           "type": "string",
           "minLength": 2,
-          "maxLength": 120,
-          "description": "Father occupation summary."
-        },
-        "siblings": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 120,
-          "description": "Siblings summary."
-        },
-        "residence": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 140,
-          "description": "Family residence overview."
+          "maxLength": 400,
+          "description": "Family background, parents occupation, siblings, and residence/land details."
         },
         "partnerPreference": {
           "type": "string",
-          "minLength": 5,
+          "minLength": 2,
           "maxLength": 600,
           "description": "Desired partner and family expectations."
         },
@@ -124,7 +123,7 @@
           "type": "string",
           "minLength": 10,
           "maxLength": 20,
-          "pattern": "^(\\+92|0)?[0-9\\s\\-]{9,18}$",
+          "pattern": "^(\\+92|0092|0)?[0-9\\s\\-]{9,18}$",
           "description": "Confidential parent or guardian WhatsApp/mobile number."
         },
         "guardianEmail": {
@@ -134,7 +133,7 @@
         },
         "verifiedDate": {
           "type": "string",
-          "minLength": 3,
+          "minLength": 2,
           "maxLength": 40,
           "description": "Submission month and year label."
         },
@@ -168,20 +167,18 @@
         "id",
         "gender",
         "displayName",
+        "caste",
         "age",
         "height",
-        "city",
-        "area",
         "maritalStatus",
         "education",
-        "educationCategory",
-        "profession",
-        "professionCategory",
-        "caste",
+        "occupation",
+        "monthlyIncome",
+        "district",
+        "tehsil",
+        "village",
         "sect",
-        "fatherOccupation",
-        "siblings",
-        "residence",
+        "familyDetails",
         "partnerPreference",
         "guardianPhone",
         "verifiedDate",
@@ -211,23 +208,18 @@
           "minLength": 2,
           "maxLength": 80
         },
+        "caste": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
         "age": {
           "type": "number"
         },
         "height": {
           "type": "string",
-          "minLength": 2,
-          "maxLength": 20
-        },
-        "city": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 40
-        },
-        "area": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 80
+          "minLength": 1,
+          "maxLength": 24
         },
         "maritalStatus": {
           "type": "string",
@@ -235,70 +227,72 @@
         },
         "education": {
           "type": "string",
-          "minLength": 2,
-          "maxLength": 120
-        },
-        "educationCategory": {
-          "type": "string",
           "enum": [
-            "Bachelors / BS",
-            "Masters / MS",
-            "Medical / MBBS / BDS",
-            "Engineering",
-            "CA / ACCA / Finance",
-            "PhD / Doctorate"
+            "Uneducated (ان پڑھ)",
+            "Primary",
+            "Middle",
+            "Matric",
+            "Intermediate",
+            "Graduate",
+            "Master"
           ]
         },
-        "profession": {
+        "educationDetails": {
           "type": "string",
-          "minLength": 2,
           "maxLength": 120
         },
-        "professionCategory": {
+        "occupation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "monthlyIncome": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "district": {
+          "type": "string",
+          "enum": ["Faisalabad", "Nankana Sahib", "Sheikhupura"]
+        },
+        "tehsil": {
           "type": "string",
           "enum": [
-            "Doctor / Medical",
-            "Software / IT",
-            "Business / Entrepreneur",
-            "Engineering",
-            "Banking / Finance",
-            "Education / Lecturer",
-            "Civil Service / Armed Forces"
+            "Khurrianwala",
+            "Manawala",
+            "Shahkot",
+            "Sangla Hill",
+            "Safdarabad",
+            "Nankana Sahib",
+            "Sheikhupura",
+            "Faisalabad City",
+            "Muridke",
+            "Ferozewala"
           ]
         },
-        "caste": {
+        "village": {
           "type": "string",
-          "minLength": 2,
-          "maxLength": 50
+          "minLength": 1,
+          "maxLength": 120
         },
         "sect": {
           "type": "string",
-          "minLength": 2,
+          "minLength": 1,
           "maxLength": 40
         },
-        "fatherOccupation": {
+        "familyDetails": {
           "type": "string",
           "minLength": 2,
-          "maxLength": 120
-        },
-        "siblings": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 120
-        },
-        "residence": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 140
+          "maxLength": 400
         },
         "partnerPreference": {
           "type": "string",
-          "minLength": 5,
+          "minLength": 2,
           "maxLength": 600
         },
         "verifiedDate": {
           "type": "string",
-          "minLength": 3,
+          "minLength": 2,
           "maxLength": 40
         },
         "isNewSubmission": {
@@ -313,20 +307,18 @@
         "id",
         "gender",
         "displayName",
+        "caste",
         "age",
         "height",
-        "city",
-        "area",
         "maritalStatus",
         "education",
-        "educationCategory",
-        "profession",
-        "professionCategory",
-        "caste",
+        "occupation",
+        "monthlyIncome",
+        "district",
+        "tehsil",
+        "village",
         "sect",
-        "fatherOccupation",
-        "siblings",
-        "residence",
+        "familyDetails",
         "partnerPreference",
         "verifiedDate",
         "isNewSubmission",

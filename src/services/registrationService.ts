@@ -12,12 +12,16 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import {
+  DistrictName,
+  EducationLevel,
   EmailNotificationStatus,
   MatrimonialProfile,
   RegistrationStatus,
   RegistrationSubmission,
+  TehsilName,
 } from '../types/marriage';
 import {OperationType, db, handleFirestoreError} from '../firebase';
+import {DISTRICT_VALUES, EDUCATION_VALUES, TEHSIL_VALUES} from '../data/profiles';
 
 export interface SubmitRegistrationInput {
   profile: MatrimonialProfile;
@@ -44,6 +48,71 @@ function timestampToMs(val: unknown): number {
     return (val as {seconds: number}).seconds * 1000;
   }
   return Date.now();
+}
+
+function normalizeDistrict(val: unknown): DistrictName {
+  const str = String(val || '');
+  if ((DISTRICT_VALUES as readonly string[]).includes(str)) {
+    return str as DistrictName;
+  }
+  return 'Faisalabad';
+}
+
+function normalizeTehsil(val: unknown): TehsilName {
+  const str = String(val || '');
+  if ((TEHSIL_VALUES as readonly string[]).includes(str)) {
+    return str as TehsilName;
+  }
+  return 'Faisalabad City';
+}
+
+function normalizeEducation(val: unknown): EducationLevel {
+  const str = String(val || '');
+  if ((EDUCATION_VALUES as readonly string[]).includes(str)) {
+    return str as EducationLevel;
+  }
+  return 'Matric';
+}
+
+function mapDocToProfile(
+  d: Record<string, unknown>,
+  docId: string
+): MatrimonialProfile {
+  const rawMarital = String(d.maritalStatus || 'Single');
+  const maritalStatus: MatrimonialProfile['maritalStatus'] =
+    rawMarital === 'Divorced' || rawMarital === 'Widowed'
+      ? rawMarital
+      : 'Single';
+
+  const legacyFamily = [d.fatherOccupation, d.siblings, d.residence]
+    .filter((v) => typeof v === 'string' && v.trim())
+    .join(' · ');
+
+  return {
+    id: String(d.id || docId),
+    gender: d.gender === 'groom' ? 'groom' : 'bride',
+    displayName: String(d.displayName || ''),
+    caste: String(d.caste || ''),
+    age: Number(d.age || 24),
+    height: String(d.height || ''),
+    maritalStatus,
+    education: normalizeEducation(d.education),
+    ...(d.educationDetails
+      ? {educationDetails: String(d.educationDetails)}
+      : {}),
+    occupation: String(d.occupation || d.profession || 'Not specified'),
+    monthlyIncome: String(d.monthlyIncome || 'Discussed with family'),
+    district: normalizeDistrict(d.district || d.city),
+    tehsil: normalizeTehsil(d.tehsil),
+    village: String(d.village || d.area || 'Not specified'),
+    sect: String(d.sect || 'Sunni'),
+    familyDetails: String(
+      d.familyDetails || legacyFamily || 'Shared during guardian call'
+    ),
+    partnerPreference: String(d.partnerPreference || ''),
+    verifiedDate: String(d.verifiedDate || ''),
+    isNewSubmission: Boolean(d.isNewSubmission),
+  };
 }
 
 export async function submitRegistration(
@@ -94,20 +163,18 @@ export async function submitRegistration(
     id: profile.id,
     gender: profile.gender,
     displayName: profile.displayName,
+    caste: profile.caste,
     age: profile.age,
     height: profile.height,
-    city: profile.city,
-    area: profile.area,
     maritalStatus: profile.maritalStatus,
     education: profile.education,
-    educationCategory: profile.educationCategory,
-    profession: profile.profession,
-    professionCategory: profile.professionCategory,
-    caste: profile.caste,
+    occupation: profile.occupation,
+    monthlyIncome: profile.monthlyIncome,
+    district: profile.district,
+    tehsil: profile.tehsil,
+    village: profile.village,
     sect: profile.sect,
-    fatherOccupation: profile.fatherOccupation,
-    siblings: profile.siblings,
-    residence: profile.residence,
+    familyDetails: profile.familyDetails,
     partnerPreference: profile.partnerPreference,
     guardianPhone: guardianPhone.trim(),
     verifiedDate: profile.verifiedDate,
@@ -116,6 +183,10 @@ export async function submitRegistration(
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
+
+  if (profile.educationDetails && profile.educationDetails.trim()) {
+    docPayload.educationDetails = profile.educationDetails.trim();
+  }
 
   if (guardianEmail && guardianEmail.trim()) {
     docPayload.guardianEmail = guardianEmail.trim();
@@ -143,36 +214,9 @@ export function subscribePublicProfiles(
   return onSnapshot(
     q,
     (snapshot) => {
-      const items: MatrimonialProfile[] = snapshot.docs.map((docSnap) => {
-        const d = docSnap.data();
-        return {
-          id: String(d.id || docSnap.id),
-          gender: d.gender === 'groom' ? 'groom' : 'bride',
-          displayName: String(d.displayName || ''),
-          age: Number(d.age || 24),
-          height: String(d.height || ''),
-          city: String(d.city || ''),
-          area: String(d.area || ''),
-          maritalStatus:
-            d.maritalStatus === 'Divorced' || d.maritalStatus === 'Widowed'
-              ? d.maritalStatus
-              : 'Single',
-          education: String(d.education || ''),
-          educationCategory:
-            d.educationCategory as MatrimonialProfile['educationCategory'],
-          profession: String(d.profession || ''),
-          professionCategory:
-            d.professionCategory as MatrimonialProfile['professionCategory'],
-          caste: String(d.caste || ''),
-          sect: String(d.sect || ''),
-          fatherOccupation: String(d.fatherOccupation || ''),
-          siblings: String(d.siblings || ''),
-          residence: String(d.residence || ''),
-          partnerPreference: String(d.partnerPreference || ''),
-          verifiedDate: String(d.verifiedDate || ''),
-          isNewSubmission: Boolean(d.isNewSubmission),
-        };
-      });
+      const items: MatrimonialProfile[] = snapshot.docs.map((docSnap) =>
+        mapDocToProfile(docSnap.data(), docSnap.id)
+      );
       onUpdate(items);
     },
     (error) => {
@@ -198,31 +242,9 @@ export function subscribeAllRegistrations(
     (snapshot) => {
       const items: RegistrationSubmission[] = snapshot.docs.map((docSnap) => {
         const d = docSnap.data();
+        const base = mapDocToProfile(d, docSnap.id);
         return {
-          id: String(d.id || docSnap.id),
-          gender: d.gender === 'groom' ? 'groom' : 'bride',
-          displayName: String(d.displayName || ''),
-          age: Number(d.age || 24),
-          height: String(d.height || ''),
-          city: String(d.city || ''),
-          area: String(d.area || ''),
-          maritalStatus:
-            d.maritalStatus === 'Divorced' || d.maritalStatus === 'Widowed'
-              ? d.maritalStatus
-              : 'Single',
-          education: String(d.education || ''),
-          educationCategory:
-            d.educationCategory as MatrimonialProfile['educationCategory'],
-          profession: String(d.profession || ''),
-          professionCategory:
-            d.professionCategory as MatrimonialProfile['professionCategory'],
-          caste: String(d.caste || ''),
-          sect: String(d.sect || ''),
-          fatherOccupation: String(d.fatherOccupation || ''),
-          siblings: String(d.siblings || ''),
-          residence: String(d.residence || ''),
-          partnerPreference: String(d.partnerPreference || ''),
-          verifiedDate: String(d.verifiedDate || ''),
+          ...base,
           isNewSubmission: true,
           guardianPhone: String(d.guardianPhone || ''),
           guardianEmail: d.guardianEmail ? String(d.guardianEmail) : undefined,
@@ -282,29 +304,33 @@ export async function publishRegistrationToDirectory(
     updatedAt: serverTimestamp(),
   });
 
-  batch.set(pubRef, {
+  const publicPayload: Record<string, unknown> = {
     id: submission.id,
     gender: submission.gender,
     displayName: submission.displayName,
+    caste: submission.caste,
     age: submission.age,
     height: submission.height,
-    city: submission.city,
-    area: submission.area,
     maritalStatus: submission.maritalStatus,
     education: submission.education,
-    educationCategory: submission.educationCategory,
-    profession: submission.profession,
-    professionCategory: submission.professionCategory,
-    caste: submission.caste,
+    occupation: submission.occupation,
+    monthlyIncome: submission.monthlyIncome,
+    district: submission.district,
+    tehsil: submission.tehsil,
+    village: submission.village,
     sect: submission.sect,
-    fatherOccupation: submission.fatherOccupation,
-    siblings: submission.siblings,
-    residence: submission.residence,
+    familyDetails: submission.familyDetails,
     partnerPreference: submission.partnerPreference,
     verifiedDate: submission.verifiedDate,
     isNewSubmission: true,
     publishedAt: serverTimestamp(),
-  });
+  };
+
+  if (submission.educationDetails && submission.educationDetails.trim()) {
+    publicPayload.educationDetails = submission.educationDetails.trim();
+  }
+
+  batch.set(pubRef, publicPayload);
 
   try {
     await batch.commit();

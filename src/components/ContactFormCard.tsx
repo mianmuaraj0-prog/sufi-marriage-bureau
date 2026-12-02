@@ -1,16 +1,17 @@
 import React, {useState} from 'react';
 import {CheckCircle2, MessageCircle} from 'lucide-react';
 import {
-  BUREAU_PHONE_DISPLAY,
-  CITY_OPTIONS,
-  buildWhatsAppUrl,
+  BUREAU_CONTACTS,
+  DISTRICT_VALUES,
+  TEHSIL_VALUES,
+  buildWhatsAppUrlFor,
 } from '../data/profiles';
 
 export function ContactFormCard({idPrefix = 'contact'}: {idPrefix?: string}) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [city, setCity] = useState('Lahore');
-  const [subject, setSubject] = useState('Proposal Inquiry');
+  const [district, setDistrict] = useState('Faisalabad');
+  const [tehsil, setTehsil] = useState('Khurrianwala');
   const [message, setMessage] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
@@ -20,7 +21,7 @@ export function ContactFormCard({idPrefix = 'contact'}: {idPrefix?: string}) {
     const nextErrors: Record<string, string> = {};
     if (!name.trim()) nextErrors.name = 'Please enter your name.';
     const cleanPhone = phone.replace(/[\s-]/g, '');
-    if (!/^(\+92|0)?3\d{9}$/.test(cleanPhone)) {
+    if (!/^(\+92|0092|0)?3\d{9}$/.test(cleanPhone)) {
       nextErrors.phone =
         'Enter a valid Pakistani mobile number (e.g. 0341-6313726).';
     }
@@ -31,44 +32,44 @@ export function ContactFormCard({idPrefix = 'contact'}: {idPrefix?: string}) {
     }
   };
 
-  const whatsappDirectUrl = buildWhatsAppUrl(
-    `Assalam-o-Alaikum Sufi Marriage Bureau,\nName: ${name || 'Family Inquiry'}\nCity: ${city}\nSubject: ${subject}\nMessage: ${message || 'I would like to schedule a rishta consultation.'}`
-  );
+  const inquiryBody = `Assalam-o-Alaikum Sufi Marriage Bureau,\nName: ${name || 'Family Inquiry'}\nPhone: ${phone || '-'}\nDistrict: ${district}\nTehsil / City: ${tehsil}\nMessage: ${message || 'I would like to schedule a rishta consultation.'}`;
 
   if (submitted) {
     return (
       <div className="bg-white border border-[#0A2E22]/12 rounded-2xl p-6 sm:p-10 text-center flex flex-col justify-center h-full">
         <CheckCircle2 className="w-12 h-12 text-[#0A2E22] mx-auto" />
         <h3 className="font-display text-3xl font-semibold text-[#0A2E22] mt-4">
-          Message Received
+          Inquiry Prepared
         </h3>
         <p className="text-base text-[#10241C]/75 max-w-md mx-auto mt-2 leading-relaxed">
-          Thank you, <span className="font-semibold">{name}</span>. Our consultation team will reach out on{' '}
-          <span className="font-semibold tabular-nums">{phone}</span> shortly.
+          Thank you, <span className="font-semibold">{name}</span>. Send your inquiry directly on WhatsApp to either of our official numbers below:
         </p>
-        <div className="pt-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
-          <a
-            href={whatsappDirectUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="min-h-[48px] inline-flex items-center justify-center gap-2 px-6 text-sm sm:text-base font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] active:scale-[0.98] rounded-xl transition-all"
-          >
-            <MessageCircle className="w-4 h-4 text-[#D8B45A]" />
-            Send via WhatsApp ({BUREAU_PHONE_DISPLAY})
-          </a>
-          <button
-            type="button"
-            onClick={() => {
-              setSubmitted(false);
-              setName('');
-              setPhone('');
-              setMessage('');
-            }}
-            className="min-h-[48px] px-6 text-sm sm:text-base font-semibold text-[#0A2E22] border border-[#0A2E22]/25 hover:bg-[#0A2E22]/5 active:scale-[0.98] rounded-xl transition-all cursor-pointer"
-          >
-            Send Another Inquiry
-          </button>
+        <div className="pt-6 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-lg mx-auto w-full">
+          {BUREAU_CONTACTS.map((c) => (
+            <a
+              key={c.id}
+              href={buildWhatsAppUrlFor(c.whatsappDigits, inquiryBody)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] active:scale-[0.98] rounded-xl transition-all tabular-nums"
+            >
+              <MessageCircle className="w-4 h-4 text-[#D8B45A]" />
+              WhatsApp {c.display}
+            </a>
+          ))}
         </div>
+        <button
+          type="button"
+          onClick={() => {
+            setSubmitted(false);
+            setName('');
+            setPhone('');
+            setMessage('');
+          }}
+          className="mt-4 min-h-[44px] px-6 text-sm font-semibold text-[#0A2E22] border border-[#0A2E22]/25 hover:bg-[#0A2E22]/5 active:scale-[0.98] rounded-xl transition-all cursor-pointer mx-auto"
+        >
+          Send Another Inquiry
+        </button>
       </div>
     );
   }
@@ -84,7 +85,7 @@ export function ContactFormCard({idPrefix = 'contact'}: {idPrefix?: string}) {
           Send a Confidential Inquiry
         </h3>
         <p className="mt-1 text-sm text-[#10241C]/70">
-          Ask about a specific profile ID, consultation appointment, or private matchmaking package.
+          Ask about a profile ID, village or tehsil rishta options, or private family consultation.
         </p>
       </div>
 
@@ -132,20 +133,20 @@ export function ContactFormCard({idPrefix = 'contact'}: {idPrefix?: string}) {
 
         <div>
           <label
-            htmlFor={`${idPrefix}-city`}
+            htmlFor={`${idPrefix}-district`}
             className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
           >
-            City
+            District
           </label>
           <select
-            id={`${idPrefix}-city`}
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
+            id={`${idPrefix}-district`}
+            value={district}
+            onChange={(e) => setDistrict(e.target.value)}
             className="w-full min-h-[46px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
           >
-            {CITY_OPTIONS.filter((c) => c !== 'All Cities').map((c) => (
-              <option key={c} value={c}>
-                {c}
+            {DISTRICT_VALUES.map((d) => (
+              <option key={d} value={d}>
+                {d}
               </option>
             ))}
           </select>
@@ -153,25 +154,22 @@ export function ContactFormCard({idPrefix = 'contact'}: {idPrefix?: string}) {
 
         <div>
           <label
-            htmlFor={`${idPrefix}-subject`}
+            htmlFor={`${idPrefix}-tehsil`}
             className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
           >
-            Inquiry Type
+            Tehsil / City
           </label>
           <select
-            id={`${idPrefix}-subject`}
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
+            id={`${idPrefix}-tehsil`}
+            value={tehsil}
+            onChange={(e) => setTehsil(e.target.value)}
             className="w-full min-h-[46px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
           >
-            <option value="Proposal Inquiry">Proposal Inquiry</option>
-            <option value="Private Consultation Appointment">
-              Private Consultation Appointment
-            </option>
-            <option value="Overseas Pakistani Rishta">
-              Overseas Pakistani Rishta
-            </option>
-            <option value="General Support">General Support</option>
+            {TEHSIL_VALUES.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
           </select>
         </div>
       </div>
@@ -188,7 +186,7 @@ export function ContactFormCard({idPrefix = 'contact'}: {idPrefix?: string}) {
           rows={4}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          placeholder="Share your query or mention a profile ID (e.g. SMB-B101)..."
+          placeholder="Share your query, village/chak name, or mention a profile ID (e.g. SMB-B101)..."
           className="w-full px-3.5 py-3 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
         />
         {errors.message && (
@@ -196,22 +194,25 @@ export function ContactFormCard({idPrefix = 'contact'}: {idPrefix?: string}) {
         )}
       </div>
 
-      <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+      <div className="pt-2 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3">
         <button
           type="submit"
-          className="min-h-[48px] px-7 text-sm sm:text-base font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] active:scale-[0.98] rounded-xl transition-all cursor-pointer"
+          className="min-h-[48px] px-6 text-sm sm:text-base font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] active:scale-[0.98] rounded-xl transition-all cursor-pointer"
         >
-          Submit Message
+          Send Inquiry
         </button>
-        <a
-          href={whatsappDirectUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 text-sm sm:text-base font-semibold text-[#0A2E22] border border-[#0A2E22]/20 hover:bg-[#0A2E22]/5 active:scale-[0.98] rounded-xl transition-all"
-        >
-          <MessageCircle className="w-4 h-4 text-[#B88B28]" />
-          Message on WhatsApp
-        </a>
+        {BUREAU_CONTACTS.map((c) => (
+          <a
+            key={c.id}
+            href={buildWhatsAppUrlFor(c.whatsappDigits, inquiryBody)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="min-h-[48px] inline-flex items-center justify-center gap-2 px-4 text-xs sm:text-sm font-semibold text-[#0A2E22] border border-[#0A2E22]/20 hover:bg-[#0A2E22]/5 active:scale-[0.98] rounded-xl transition-all tabular-nums"
+          >
+            <MessageCircle className="w-4 h-4 text-[#B88B28]" />
+            WhatsApp {c.display}
+          </a>
+        ))}
       </div>
     </form>
   );

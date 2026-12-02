@@ -2,11 +2,7 @@ import React, {useState} from 'react';
 import {AnimatePresence, motion} from 'motion/react';
 import {Menu, X, Phone, MessageCircle, ChevronRight} from 'lucide-react';
 import {PageId} from '../types/marriage';
-import {
-  BUREAU_PHONE_DISPLAY,
-  BUREAU_PHONE_TEL,
-  buildWhatsAppUrl,
-} from '../data/profiles';
+import {BUREAU_CONTACTS, buildWhatsAppUrlFor} from '../data/profiles';
 
 interface NavbarProps {
   currentPage: PageId;
@@ -189,25 +185,30 @@ export function Navbar({currentPage, onNavigate}: NavbarProps) {
                 <ChevronRight className="w-4 h-4 opacity-50" />
               </button>
 
-              <div className="pt-3 mt-2 border-t border-[#0A2E22]/10 grid grid-cols-2 gap-3">
-                <a
-                  href={BUREAU_PHONE_TEL}
-                  className="min-h-[48px] inline-flex items-center justify-center gap-2 px-3 text-sm font-semibold text-[#0A2E22] border border-[#0A2E22]/25 rounded-xl active:scale-95 transition-transform"
-                >
-                  <Phone className="w-4 h-4 text-[#7A1724]" />
-                  {BUREAU_PHONE_DISPLAY}
-                </a>
-                <a
-                  href={buildWhatsAppUrl(
-                    'Assalam-o-Alaikum, I would like to inquire about Sufi Marriage Bureau rishta services.'
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="min-h-[48px] inline-flex items-center justify-center gap-2 px-3 text-sm font-semibold text-[#FAF9F5] bg-[#0A2E22] rounded-xl active:scale-95 transition-transform"
-                >
-                  <MessageCircle className="w-4 h-4 text-[#E8C86E]" />
-                  WhatsApp
-                </a>
+              <div className="pt-3 mt-2 border-t border-[#0A2E22]/10 space-y-2">
+                {BUREAU_CONTACTS.map((c) => (
+                  <div key={c.id} className="grid grid-cols-2 gap-2.5">
+                    <a
+                      href={c.tel}
+                      className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 text-xs sm:text-sm font-semibold text-[#0A2E22] border border-[#0A2E22]/25 rounded-xl active:scale-95 transition-transform tabular-nums"
+                    >
+                      <Phone className="w-4 h-4 text-[#7A1724]" />
+                      Call {c.display}
+                    </a>
+                    <a
+                      href={buildWhatsAppUrlFor(
+                        c.whatsappDigits,
+                        'Assalam-o-Alaikum, I would like to inquire about Sufi Marriage Bureau rishta services.'
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 text-xs sm:text-sm font-semibold text-[#FAF9F5] bg-[#0A2E22] rounded-xl active:scale-95 transition-transform tabular-nums"
+                    >
+                      <MessageCircle className="w-4 h-4 text-[#E8C86E]" />
+                      WhatsApp {c.display}
+                    </a>
+                  </div>
+                ))}
               </div>
             </motion.nav>
           </>

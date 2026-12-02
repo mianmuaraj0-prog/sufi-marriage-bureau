@@ -12,7 +12,7 @@ interface ProfileCardProps {
 export function ProfileCard({profile, onSelect}: ProfileCardProps) {
   const isBride = profile.gender === 'bride';
   const whatsappHref = buildWhatsAppUrl(
-    `Assalam-o-Alaikum Sufi Marriage Bureau, I am interested in learning more about Profile ${profile.id} (${profile.displayName}, ${profile.city}).`
+    `Assalam-o-Alaikum Sufi Marriage Bureau, I am interested in learning more about Profile ${profile.id} (${profile.displayName}, ${profile.tehsil}, ${profile.district}).`
   );
 
   return (
@@ -21,12 +21,12 @@ export function ProfileCard({profile, onSelect}: ProfileCardProps) {
         {/* Subtle Islamic Arch Crest Header */}
         <div className="bg-[#FAF9F5] border-b border-[#0A2E22]/10 px-5 sm:px-6 pt-5 pb-4">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs font-medium text-[#10241C]/65 tabular-nums">
+            <div className="flex items-center gap-2 text-xs font-medium text-[#10241C]/65 tabular-nums truncate">
               <span className="text-[#7A1724] font-semibold">{profile.id}</span>
               <span aria-hidden="true">·</span>
               <span>{isBride ? 'Bride' : 'Groom'}</span>
               <span aria-hidden="true">·</span>
-              <span>{profile.city}</span>
+              <span className="truncate">{profile.tehsil}</span>
             </div>
             <IslamicCrest className="w-5 h-5 text-[#B88B28] shrink-0 transition-transform duration-200 group-hover:rotate-45" />
           </div>
@@ -50,27 +50,34 @@ export function ProfileCard({profile, onSelect}: ProfileCardProps) {
         <div className="px-5 sm:px-6 pt-4 pb-2">
           <dl className="space-y-2.5 text-sm">
             <div className="flex justify-between gap-4">
-              <dt className="text-[#10241C]/55 shrink-0">Education</dt>
-              <dd className="text-right font-medium text-[#10241C] truncate">
-                {profile.education}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-[#10241C]/55 shrink-0">Profession</dt>
-              <dd className="text-right font-medium text-[#10241C] truncate">
-                {profile.profession}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-[#10241C]/55 shrink-0">Caste & Sect</dt>
+              <dt className="text-[#10241C]/55 shrink-0">Caste</dt>
               <dd className="text-right font-medium text-[#10241C] truncate">
                 {profile.caste} · {profile.sect}
               </dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-[#10241C]/55 shrink-0">Locality</dt>
+              <dt className="text-[#10241C]/55 shrink-0">Education</dt>
               <dd className="text-right font-medium text-[#10241C] truncate">
-                {profile.area}
+                {profile.education}
+                {profile.educationDetails ? ` (${profile.educationDetails})` : ''}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-[#10241C]/55 shrink-0">Occupation</dt>
+              <dd className="text-right font-medium text-[#10241C] truncate">
+                {profile.occupation}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-[#10241C]/55 shrink-0">Monthly Income</dt>
+              <dd className="text-right font-medium text-[#10241C] truncate">
+                {profile.monthlyIncome}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-[#10241C]/55 shrink-0">Location</dt>
+              <dd className="text-right font-medium text-[#10241C] truncate">
+                {profile.village}, {profile.district}
               </dd>
             </div>
           </dl>

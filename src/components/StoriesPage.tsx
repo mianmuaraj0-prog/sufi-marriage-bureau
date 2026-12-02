@@ -2,9 +2,9 @@ import React from 'react';
 import {MessageCircle} from 'lucide-react';
 import {PageId} from '../types/marriage';
 import {
-  BUREAU_PHONE_DISPLAY,
+  BUREAU_CONTACTS,
   SUCCESS_STORIES,
-  buildWhatsAppUrl,
+  buildWhatsAppUrlFor,
 } from '../data/profiles';
 import {IslamicDivider} from './IslamicOrnament';
 import {RevealSection, StaggerGrid, StaggerItem} from './MotionPrimitives';
@@ -27,7 +27,7 @@ export function StoriesPage({onNavigate}: StoriesPageProps) {
           </h1>
           <IslamicDivider dark />
           <p className="max-w-2xl mx-auto text-base text-[#FAF9F5]/80 leading-relaxed">
-            Real reflections from Pakistani and overseas families who trusted Sufi Marriage Bureau with their most sacred family milestone.
+            Real reflections from village and tehsil families across Faisalabad, Nankana Sahib, and Sheikhupura who trusted Sufi Marriage Bureau.
           </p>
         </div>
       </section>
@@ -100,9 +100,9 @@ export function StoriesPage({onNavigate}: StoriesPageProps) {
           Begin Your Family’s Chapter
         </h2>
         <p className="mt-2 text-base text-[#10241C]/75">
-          Speak directly with our senior matchmaker or submit your registration today.
+          Speak directly with our senior matchmaker on Call/WhatsApp or submit your registration today.
         </p>
-        <div className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
+        <div className="mt-6 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-3">
           <button
             type="button"
             onClick={() => onNavigate('register')}
@@ -110,17 +110,21 @@ export function StoriesPage({onNavigate}: StoriesPageProps) {
           >
             Register Profile
           </button>
-          <a
-            href={buildWhatsAppUrl(
-              'Assalam-o-Alaikum Sufi Marriage Bureau, we would like to discuss suitable matches.'
-            )}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="min-h-[48px] inline-flex items-center justify-center gap-2 px-6 text-sm sm:text-base font-semibold text-[#0A2E22] border border-[#0A2E22]/25 hover:bg-[#0A2E22]/5 rounded-xl transition-colors"
-          >
-            <MessageCircle className="w-4 h-4 text-[#B88B28]" />
-            WhatsApp {BUREAU_PHONE_DISPLAY}
-          </a>
+          {BUREAU_CONTACTS.map((c) => (
+            <a
+              key={c.id}
+              href={buildWhatsAppUrlFor(
+                c.whatsappDigits,
+                'Assalam-o-Alaikum Sufi Marriage Bureau, we would like to discuss suitable matches.'
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold text-[#0A2E22] border border-[#0A2E22]/25 hover:bg-[#0A2E22]/5 rounded-xl transition-colors tabular-nums"
+            >
+              <MessageCircle className="w-4 h-4 text-[#B88B28]" />
+              WhatsApp {c.display}
+            </a>
+          ))}
         </div>
       </section>
     </div>

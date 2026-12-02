@@ -38,29 +38,41 @@ service cloud.firestore {
     }
 
     function isValidMaritalStatus(val) {
-      return val is string && val in ['Single', 'Divorced', 'Widowed', 'Never Married'];
+      return val is string && val in ['Single', 'Divorced', 'Widowed'];
     }
 
-    function isValidEducationCategory(val) {
+    function isValidEducationLevel(val) {
       return val is string && val in [
-        'MBBS / Medical',
-        'Masters / MS',
-        'Bachelors / BS',
-        'CA / ACCA / MBA',
-        'PhD / Specialist',
-        'Islamic & Modern'
+        'Uneducated (ان پڑھ)',
+        'Primary',
+        'Middle',
+        'Matric',
+        'Intermediate',
+        'Graduate',
+        'Master'
       ];
     }
 
-    function isValidProfessionCategory(val) {
+    function isValidDistrict(val) {
       return val is string && val in [
-        'Doctor / Medical',
-        'Engineer / IT',
-        'Business / Entrepreneur',
-        'Banker / Finance',
-        'Lecturer / Educator',
-        'Civil Services / Govt',
-        'Homemaker / Family'
+        'Faisalabad',
+        'Nankana Sahib',
+        'Sheikhupura'
+      ];
+    }
+
+    function isValidTehsil(val) {
+      return val is string && val in [
+        'Khurrianwala',
+        'Manawala',
+        'Shahkot',
+        'Sangla Hill',
+        'Safdarabad',
+        'Nankana Sahib',
+        'Sheikhupura',
+        'Faisalabad City',
+        'Muridke',
+        'Ferozewala'
       ];
     }
 
@@ -74,42 +86,41 @@ service cloud.firestore {
 
     function isValidRegistration(data, docId) {
       return data.keys().hasAll([
-          'id', 'gender', 'displayName', 'age', 'height', 'city', 'area',
-          'maritalStatus', 'education', 'educationCategory', 'profession',
-          'professionCategory', 'caste', 'sect', 'fatherOccupation',
-          'siblings', 'residence', 'partnerPreference', 'guardianPhone',
-          'verifiedDate', 'status', 'emailNotificationStatus', 'createdAt', 'updatedAt'
+          'id', 'gender', 'displayName', 'caste', 'age', 'height',
+          'maritalStatus', 'education', 'occupation', 'monthlyIncome',
+          'district', 'tehsil', 'village', 'sect', 'familyDetails',
+          'partnerPreference', 'guardianPhone', 'verifiedDate', 'status',
+          'emailNotificationStatus', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'id', 'gender', 'displayName', 'age', 'height', 'city', 'area',
-          'maritalStatus', 'education', 'educationCategory', 'profession',
-          'professionCategory', 'caste', 'sect', 'fatherOccupation',
-          'siblings', 'residence', 'partnerPreference', 'guardianPhone',
+          'id', 'gender', 'displayName', 'caste', 'age', 'height',
+          'maritalStatus', 'education', 'educationDetails', 'occupation',
+          'monthlyIncome', 'district', 'tehsil', 'village', 'sect',
+          'familyDetails', 'partnerPreference', 'guardianPhone',
           'guardianEmail', 'verifiedDate', 'status', 'emailNotificationStatus',
           'adminNotes', 'createdAt', 'updatedAt'
         ])
         && data.id is string && data.id == docId && data.id.size() >= 4 && data.id.size() <= 24
         && isValidGender(data.gender)
         && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80
+        && data.caste is string && data.caste.size() >= 1 && data.caste.size() <= 50
         && data.age is number && data.age >= 18 && data.age <= 65
-        && data.height is string && data.height.size() >= 2 && data.height.size() <= 20
-        && data.city is string && data.city.size() >= 2 && data.city.size() <= 40
-        && data.area is string && data.area.size() >= 2 && data.area.size() <= 80
+        && data.height is string && data.height.size() >= 1 && data.height.size() <= 24
         && isValidMaritalStatus(data.maritalStatus)
-        && data.education is string && data.education.size() >= 2 && data.education.size() <= 120
-        && isValidEducationCategory(data.educationCategory)
-        && data.profession is string && data.profession.size() >= 2 && data.profession.size() <= 120
-        && isValidProfessionCategory(data.professionCategory)
-        && data.caste is string && data.caste.size() >= 2 && data.caste.size() <= 50
-        && data.sect is string && data.sect.size() >= 2 && data.sect.size() <= 40
-        && data.fatherOccupation is string && data.fatherOccupation.size() >= 2 && data.fatherOccupation.size() <= 120
-        && data.siblings is string && data.siblings.size() >= 2 && data.siblings.size() <= 120
-        && data.residence is string && data.residence.size() >= 2 && data.residence.size() <= 140
-        && data.partnerPreference is string && data.partnerPreference.size() >= 5 && data.partnerPreference.size() <= 600
+        && isValidEducationLevel(data.education)
+        && (!('educationDetails' in data) || (data.educationDetails is string && data.educationDetails.size() <= 120))
+        && data.occupation is string && data.occupation.size() >= 1 && data.occupation.size() <= 120
+        && data.monthlyIncome is string && data.monthlyIncome.size() >= 1 && data.monthlyIncome.size() <= 80
+        && isValidDistrict(data.district)
+        && isValidTehsil(data.tehsil)
+        && data.village is string && data.village.size() >= 1 && data.village.size() <= 120
+        && data.sect is string && data.sect.size() >= 1 && data.sect.size() <= 40
+        && data.familyDetails is string && data.familyDetails.size() >= 2 && data.familyDetails.size() <= 400
+        && data.partnerPreference is string && data.partnerPreference.size() >= 2 && data.partnerPreference.size() <= 600
         && data.guardianPhone is string && data.guardianPhone.size() >= 10 && data.guardianPhone.size() <= 20
-        && data.guardianPhone.matches('^(\\+92|0)?[0-9\\s\\-]{9,18}$')
+        && data.guardianPhone.matches('^(\\+92|0092|0)?[0-9\\s\\-]{9,18}$')
         && (!('guardianEmail' in data) || (data.guardianEmail is string && data.guardianEmail.size() <= 120))
-        && data.verifiedDate is string && data.verifiedDate.size() >= 3 && data.verifiedDate.size() <= 40
+        && data.verifiedDate is string && data.verifiedDate.size() >= 2 && data.verifiedDate.size() <= 40
         && isValidRegistrationStatus(data.status)
         && isValidEmailNotificationStatus(data.emailNotificationStatus)
         && (!('adminNotes' in data) || (data.adminNotes is string && data.adminNotes.size() <= 600))
@@ -119,38 +130,36 @@ service cloud.firestore {
 
     function isValidPublicProfile(data, docId) {
       return data.keys().hasAll([
-          'id', 'gender', 'displayName', 'age', 'height', 'city', 'area',
-          'maritalStatus', 'education', 'educationCategory', 'profession',
-          'professionCategory', 'caste', 'sect', 'fatherOccupation',
-          'siblings', 'residence', 'partnerPreference', 'verifiedDate',
-          'isNewSubmission', 'publishedAt'
+          'id', 'gender', 'displayName', 'caste', 'age', 'height',
+          'maritalStatus', 'education', 'occupation', 'monthlyIncome',
+          'district', 'tehsil', 'village', 'sect', 'familyDetails',
+          'partnerPreference', 'verifiedDate', 'isNewSubmission', 'publishedAt'
         ])
         && data.keys().hasOnly([
-          'id', 'gender', 'displayName', 'age', 'height', 'city', 'area',
-          'maritalStatus', 'education', 'educationCategory', 'profession',
-          'professionCategory', 'caste', 'sect', 'fatherOccupation',
-          'siblings', 'residence', 'partnerPreference', 'verifiedDate',
+          'id', 'gender', 'displayName', 'caste', 'age', 'height',
+          'maritalStatus', 'education', 'educationDetails', 'occupation',
+          'monthlyIncome', 'district', 'tehsil', 'village', 'sect',
+          'familyDetails', 'partnerPreference', 'verifiedDate',
           'isNewSubmission', 'publishedAt'
         ])
         && data.id is string && data.id == docId && data.id.size() >= 4 && data.id.size() <= 24
         && isValidGender(data.gender)
         && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80
+        && data.caste is string && data.caste.size() >= 1 && data.caste.size() <= 50
         && data.age is number && data.age >= 18 && data.age <= 65
-        && data.height is string && data.height.size() >= 2 && data.height.size() <= 20
-        && data.city is string && data.city.size() >= 2 && data.city.size() <= 40
-        && data.area is string && data.area.size() >= 2 && data.area.size() <= 80
+        && data.height is string && data.height.size() >= 1 && data.height.size() <= 24
         && isValidMaritalStatus(data.maritalStatus)
-        && data.education is string && data.education.size() >= 2 && data.education.size() <= 120
-        && isValidEducationCategory(data.educationCategory)
-        && data.profession is string && data.profession.size() >= 2 && data.profession.size() <= 120
-        && isValidProfessionCategory(data.professionCategory)
-        && data.caste is string && data.caste.size() >= 2 && data.caste.size() <= 50
-        && data.sect is string && data.sect.size() >= 2 && data.sect.size() <= 40
-        && data.fatherOccupation is string && data.fatherOccupation.size() >= 2 && data.fatherOccupation.size() <= 120
-        && data.siblings is string && data.siblings.size() >= 2 && data.siblings.size() <= 120
-        && data.residence is string && data.residence.size() >= 2 && data.residence.size() <= 140
-        && data.partnerPreference is string && data.partnerPreference.size() >= 5 && data.partnerPreference.size() <= 600
-        && data.verifiedDate is string && data.verifiedDate.size() >= 3 && data.verifiedDate.size() <= 40
+        && isValidEducationLevel(data.education)
+        && (!('educationDetails' in data) || (data.educationDetails is string && data.educationDetails.size() <= 120))
+        && data.occupation is string && data.occupation.size() >= 1 && data.occupation.size() <= 120
+        && data.monthlyIncome is string && data.monthlyIncome.size() >= 1 && data.monthlyIncome.size() <= 80
+        && isValidDistrict(data.district)
+        && isValidTehsil(data.tehsil)
+        && data.village is string && data.village.size() >= 1 && data.village.size() <= 120
+        && data.sect is string && data.sect.size() >= 1 && data.sect.size() <= 40
+        && data.familyDetails is string && data.familyDetails.size() >= 2 && data.familyDetails.size() <= 400
+        && data.partnerPreference is string && data.partnerPreference.size() >= 2 && data.partnerPreference.size() <= 600
+        && data.verifiedDate is string && data.verifiedDate.size() >= 2 && data.verifiedDate.size() <= 40
         && data.isNewSubmission is bool
         && data.publishedAt is timestamp;
     }

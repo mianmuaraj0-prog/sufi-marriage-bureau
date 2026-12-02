@@ -4,20 +4,19 @@ export interface RegistrationNotificationPayload {
   id: string;
   gender: 'bride' | 'groom';
   displayName: string;
+  caste: string;
   age: number;
   height: string;
-  city: string;
-  area: string;
   maritalStatus: string;
   education: string;
-  educationCategory: string;
-  profession: string;
-  professionCategory: string;
-  caste: string;
+  educationDetails?: string;
+  occupation: string;
+  monthlyIncome: string;
+  district: string;
+  tehsil: string;
+  village: string;
   sect: string;
-  fatherOccupation: string;
-  siblings: string;
-  residence: string;
+  familyDetails: string;
   partnerPreference: string;
   guardianPhone: string;
   guardianEmail?: string;
@@ -49,6 +48,9 @@ function cleanField(value: unknown, maxLen: number): string {
 
 function toWhatsAppDigits(phone: string): string {
   const digits = phone.replace(/\D/g, '');
+  if (digits.startsWith('0092')) {
+    return digits.slice(2);
+  }
   if (digits.startsWith('0')) {
     return `92${digits.slice(1)}`;
   }
@@ -73,20 +75,19 @@ export function validateNotificationPayload(
   const id = cleanField(obj.id, 24);
   const gender = obj.gender === 'bride' || obj.gender === 'groom' ? obj.gender : null;
   const displayName = cleanField(obj.displayName, 80);
-  const age = typeof obj.age === 'number' ? obj.age : Number(obj.age);
-  const height = cleanField(obj.height, 20);
-  const city = cleanField(obj.city, 40);
-  const area = cleanField(obj.area, 80);
-  const maritalStatus = cleanField(obj.maritalStatus, 30);
-  const education = cleanField(obj.education, 120);
-  const educationCategory = cleanField(obj.educationCategory, 60);
-  const profession = cleanField(obj.profession, 120);
-  const professionCategory = cleanField(obj.professionCategory, 60);
   const caste = cleanField(obj.caste, 50);
-  const sect = cleanField(obj.sect, 40);
-  const fatherOccupation = cleanField(obj.fatherOccupation, 120);
-  const siblings = cleanField(obj.siblings, 120) || 'Not specified';
-  const residence = cleanField(obj.residence, 140) || `${area}, ${city}`;
+  const age = typeof obj.age === 'number' ? obj.age : Number(obj.age);
+  const height = cleanField(obj.height, 24);
+  const maritalStatus = cleanField(obj.maritalStatus, 30) || 'Single';
+  const education = cleanField(obj.education, 60);
+  const educationDetails = cleanField(obj.educationDetails, 120);
+  const occupation = cleanField(obj.occupation, 120);
+  const monthlyIncome = cleanField(obj.monthlyIncome, 80);
+  const district = cleanField(obj.district, 40);
+  const tehsil = cleanField(obj.tehsil, 60);
+  const village = cleanField(obj.village, 120);
+  const sect = cleanField(obj.sect, 40) || 'Sunni';
+  const familyDetails = cleanField(obj.familyDetails, 400);
   const partnerPreference = cleanField(obj.partnerPreference, 600);
   const guardianPhone = cleanField(obj.guardianPhone, 20);
   const guardianEmail = cleanField(obj.guardianEmail, 120);
@@ -95,18 +96,20 @@ export function validateNotificationPayload(
     !/^[a-zA-Z0-9_-]{4,24}$/.test(id) ||
     !gender ||
     displayName.length < 2 ||
+    !caste ||
     Number.isNaN(age) ||
     age < 18 ||
     age > 65 ||
     !height ||
-    !city ||
-    !area ||
     !education ||
-    !profession ||
-    !caste ||
-    !fatherOccupation ||
-    partnerPreference.length < 5 ||
-    !/^(\+92|0)?[0-9\s-]{9,18}$/.test(guardianPhone)
+    !occupation ||
+    !monthlyIncome ||
+    !district ||
+    !tehsil ||
+    !village ||
+    familyDetails.length < 2 ||
+    partnerPreference.length < 2 ||
+    !/^(\+92|0092|0)?[0-9\s-]{9,18}$/.test(guardianPhone)
   ) {
     return null;
   }
@@ -115,20 +118,19 @@ export function validateNotificationPayload(
     id,
     gender,
     displayName,
+    caste,
     age,
     height,
-    city,
-    area,
     maritalStatus,
     education,
-    educationCategory,
-    profession,
-    professionCategory,
-    caste,
+    ...(educationDetails ? {educationDetails} : {}),
+    occupation,
+    monthlyIncome,
+    district,
+    tehsil,
+    village,
     sect,
-    fatherOccupation,
-    siblings,
-    residence,
+    familyDetails,
     partnerPreference,
     guardianPhone,
     ...(guardianEmail ? {guardianEmail} : {}),
@@ -157,7 +159,7 @@ export async function sendRegistrationNotificationEmail(
   );
   const replyWaUrl = `https://wa.me/${waDigits}?text=${replyWaText}`;
 
-  const subject = `New ${genderLabel} Registered: ${payload.id} — ${payload.displayName} (${payload.city})`;
+  const subject = `New ${genderLabel} Registered: ${payload.id} — ${payload.displayName} (${payload.tehsil}, ${payload.district})`;
 
   const textBody = [
     `Sufi Marriage Bureau — New Registration Alert`,
@@ -165,15 +167,16 @@ export async function sendRegistrationNotificationEmail(
     `Dossier Code: ${payload.id}`,
     `Category: ${genderLabel}`,
     `Candidate Name: ${payload.displayName}`,
+    `Caste / Sect: ${payload.caste} (${payload.sect})`,
     `Age / Height: ${payload.age} yrs | ${payload.height}`,
     `Marital Status: ${payload.maritalStatus}`,
-    `City & Locality: ${payload.city} (${payload.area})`,
-    `Education: ${payload.education} [${payload.educationCategory}]`,
-    `Profession: ${payload.profession} [${payload.professionCategory}]`,
-    `Caste & Sect: ${payload.caste} (${payload.sect})`,
-    `Father's Occupation: ${payload.fatherOccupation}`,
-    `Siblings: ${payload.siblings}`,
-    `Residence: ${payload.residence}`,
+    `Education: ${payload.education}${payload.educationDetails ? ` (${payload.educationDetails})` : ''}`,
+    `Occupation: ${payload.occupation}`,
+    `Monthly Income: ${payload.monthlyIncome}`,
+    `District: ${payload.district}`,
+    `Tehsil / City: ${payload.tehsil}`,
+    `Village / Chak: ${payload.village}`,
+    `Family Details: ${payload.familyDetails}`,
     `Partner Expectations: ${payload.partnerPreference}`,
     ``,
     `Confidential Guardian Contact:`,
@@ -185,25 +188,30 @@ export async function sendRegistrationNotificationEmail(
   const htmlBody = `
   <div style="font-family: Arial, sans-serif; max-width: 640px; margin: 0 auto; background: #FAF9F5; border: 1px solid #D8B45A; border-radius: 12px; overflow: hidden;">
     <div style="background: #071D15; color: #FAF9F5; padding: 24px 28px; border-bottom: 3px solid #E8C86E;">
-      <p style="margin: 0; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #E8C86E;">Sufi Marriage Bureau Pakistan</p>
+      <p style="margin: 0; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #E8C86E;">Sufi Marriage Bureau Punjab</p>
       <h1 style="margin: 6px 0 0; font-size: 22px; font-weight: 600;">New ${escapeHtml(genderLabel)} Submitted (${escapeHtml(payload.id)})</h1>
     </div>
     <div style="padding: 24px 28px; color: #10241C; font-size: 14px; line-height: 1.6;">
       <table style="width: 100%; border-collapse: collapse;">
         <tr><td style="padding: 6px 0; color: #556; width: 170px;"><strong>Dossier ID</strong></td><td>${escapeHtml(payload.id)}</td></tr>
         <tr><td style="padding: 6px 0; color: #556;"><strong>Candidate Name</strong></td><td>${escapeHtml(payload.displayName)}</td></tr>
+        <tr><td style="padding: 6px 0; color: #556;"><strong>Caste &amp; Sect</strong></td><td>${escapeHtml(payload.caste)} (${escapeHtml(payload.sect)})</td></tr>
         <tr><td style="padding: 6px 0; color: #556;"><strong>Age &amp; Height</strong></td><td>${escapeHtml(payload.age)} years | ${escapeHtml(payload.height)}</td></tr>
         <tr><td style="padding: 6px 0; color: #556;"><strong>Marital Status</strong></td><td>${escapeHtml(payload.maritalStatus)}</td></tr>
-        <tr><td style="padding: 6px 0; color: #556;"><strong>City &amp; Area</strong></td><td>${escapeHtml(payload.city)} — ${escapeHtml(payload.area)}</td></tr>
-        <tr><td style="padding: 6px 0; color: #556;"><strong>Education</strong></td><td>${escapeHtml(payload.education)} (${escapeHtml(payload.educationCategory)})</td></tr>
-        <tr><td style="padding: 6px 0; color: #556;"><strong>Profession</strong></td><td>${escapeHtml(payload.profession)} (${escapeHtml(payload.professionCategory)})</td></tr>
-        <tr><td style="padding: 6px 0; color: #556;"><strong>Caste &amp; Sect</strong></td><td>${escapeHtml(payload.caste)} (${escapeHtml(payload.sect)})</td></tr>
-        <tr><td style="padding: 6px 0; color: #556;"><strong>Father's Occupation</strong></td><td>${escapeHtml(payload.fatherOccupation)}</td></tr>
-        <tr><td style="padding: 6px 0; color: #556;"><strong>Siblings</strong></td><td>${escapeHtml(payload.siblings)}</td></tr>
-        <tr><td style="padding: 6px 0; color: #556;"><strong>Residence</strong></td><td>${escapeHtml(payload.residence)}</td></tr>
+        <tr><td style="padding: 6px 0; color: #556;"><strong>Education</strong></td><td>${escapeHtml(payload.education)}${payload.educationDetails ? ` (${escapeHtml(payload.educationDetails)})` : ''}</td></tr>
+        <tr><td style="padding: 6px 0; color: #556;"><strong>Occupation</strong></td><td>${escapeHtml(payload.occupation)}</td></tr>
+        <tr><td style="padding: 6px 0; color: #556;"><strong>Monthly Income</strong></td><td>${escapeHtml(payload.monthlyIncome)}</td></tr>
+        <tr><td style="padding: 6px 0; color: #556;"><strong>District</strong></td><td>${escapeHtml(payload.district)}</td></tr>
+        <tr><td style="padding: 6px 0; color: #556;"><strong>Tehsil / City</strong></td><td>${escapeHtml(payload.tehsil)}</td></tr>
+        <tr><td style="padding: 6px 0; color: #556;"><strong>Village / Chak</strong></td><td>${escapeHtml(payload.village)}</td></tr>
       </table>
 
       <div style="margin-top: 16px; padding: 14px; background: #FFFFFF; border: 1px solid #E5E0D0; border-radius: 8px;">
+        <strong style="display: block; margin-bottom: 4px; color: #0A2E22;">Family Details</strong>
+        <span>${escapeHtml(payload.familyDetails)}</span>
+      </div>
+
+      <div style="margin-top: 12px; padding: 14px; background: #FFFFFF; border: 1px solid #E5E0D0; border-radius: 8px;">
         <strong style="display: block; margin-bottom: 4px; color: #0A2E22;">Partner &amp; Family Expectations</strong>
         <span>${escapeHtml(payload.partnerPreference)}</span>
       </div>

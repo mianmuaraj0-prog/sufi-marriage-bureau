@@ -10,6 +10,52 @@ export type PageId =
 
 export type RegistrationStatus = 'new' | 'reviewed' | 'approved' | 'archived';
 export type EmailNotificationStatus = 'sent' | 'pending_config' | 'failed';
+export type ProfileGender = 'bride' | 'groom';
+
+export type EducationLevel =
+  | 'Uneducated (ان پڑھ)'
+  | 'Primary'
+  | 'Middle'
+  | 'Matric'
+  | 'Intermediate'
+  | 'Graduate'
+  | 'Master';
+
+export type DistrictName = 'Faisalabad' | 'Nankana Sahib' | 'Sheikhupura';
+
+export type TehsilName =
+  | 'Khurrianwala'
+  | 'Manawala'
+  | 'Shahkot'
+  | 'Sangla Hill'
+  | 'Safdarabad'
+  | 'Nankana Sahib'
+  | 'Sheikhupura'
+  | 'Faisalabad City'
+  | 'Muridke'
+  | 'Ferozewala';
+
+export interface MatrimonialProfile {
+  id: string;
+  gender: ProfileGender;
+  displayName: string;
+  caste: string;
+  age: number;
+  height: string;
+  maritalStatus: 'Single' | 'Divorced' | 'Widowed';
+  education: EducationLevel;
+  educationDetails?: string;
+  occupation: string;
+  monthlyIncome: string;
+  district: DistrictName;
+  tehsil: TehsilName;
+  village: string;
+  sect: string;
+  familyDetails: string;
+  partnerPreference: string;
+  verifiedDate: string;
+  isNewSubmission?: boolean;
+}
 
 export interface RegistrationSubmission extends MatrimonialProfile {
   guardianPhone: string;
@@ -21,50 +67,12 @@ export interface RegistrationSubmission extends MatrimonialProfile {
   updatedAtMs: number;
 }
 
-export type ProfileGender = 'bride' | 'groom';
-
-export interface MatrimonialProfile {
-  id: string;
-  gender: ProfileGender;
-  displayName: string;
-  age: number;
-  height: string;
-  city: string;
-  area: string;
-  maritalStatus: 'Single' | 'Divorced' | 'Widowed';
-  education: string;
-  educationCategory:
-    | 'MBBS / Medical'
-    | 'Masters / MS'
-    | 'Bachelors / BS'
-    | 'CA / ACCA / MBA'
-    | 'PhD / Specialist'
-    | 'Islamic & Modern';
-  profession: string;
-  professionCategory:
-    | 'Doctor / Medical'
-    | 'Engineer / IT'
-    | 'Business / Entrepreneur'
-    | 'Banker / Finance'
-    | 'Lecturer / Educator'
-    | 'Civil Services / Govt'
-    | 'Homemaker / Family';
-  caste: string;
-  sect: string;
-  fatherOccupation: string;
-  siblings: string;
-  residence: string;
-  partnerPreference: string;
-  verifiedDate: string;
-  isNewSubmission?: boolean;
-}
-
 export interface SearchFilters {
   query: string;
-  city: string;
+  district: string;
+  tehsil: string;
   ageRange: string;
-  educationCategory: string;
-  professionCategory: string;
+  education: string;
 }
 
 export interface SuccessStory {

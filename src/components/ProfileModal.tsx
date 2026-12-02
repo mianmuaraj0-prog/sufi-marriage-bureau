@@ -2,11 +2,7 @@ import React, {useEffect} from 'react';
 import {AnimatePresence, motion} from 'motion/react';
 import {X, Phone, MessageCircle, ShieldCheck} from 'lucide-react';
 import {MatrimonialProfile} from '../types/marriage';
-import {
-  BUREAU_PHONE_DISPLAY,
-  BUREAU_PHONE_TEL,
-  buildWhatsAppUrl,
-} from '../data/profiles';
+import {BUREAU_CONTACTS, buildWhatsAppUrlFor} from '../data/profiles';
 import {IslamicCrest} from './IslamicOrnament';
 
 interface ProfileModalProps {
@@ -25,11 +21,9 @@ export function ProfileModal({profile, onClose}: ProfileModalProps) {
   }, [profile, onClose]);
 
   const isBride = profile?.gender === 'bride';
-  const whatsappUrl = profile
-    ? buildWhatsAppUrl(
-        `Assalam-o-Alaikum Sufi Marriage Bureau, our family would like to request a confidential introduction for Profile ${profile.id} (${profile.displayName}, ${profile.age} yrs, ${profile.city}).`
-      )
-    : '#';
+  const inquiryMessage = profile
+    ? `Assalam-o-Alaikum Sufi Marriage Bureau, our family would like to request a confidential introduction for Profile ${profile.id} (${profile.displayName}, ${profile.age} yrs, ${profile.tehsil}, ${profile.district}).`
+    : '';
 
   return (
     <AnimatePresence>
@@ -77,8 +71,8 @@ export function ProfileModal({profile, onClose}: ProfileModalProps) {
                       {profile.displayName}
                     </h2>
                     <p className="text-sm text-[#FAF9F5]/80 mt-0.5 tabular-nums">
-                      {profile.age} Years · {profile.height} · {profile.city} (
-                      {profile.area})
+                      {profile.age} Years · {profile.height} ·{' '}
+                      {profile.tehsil}, {profile.district}
                     </p>
                   </div>
                 </div>
@@ -98,7 +92,7 @@ export function ProfileModal({profile, onClose}: ProfileModalProps) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                 <div className="bg-white border border-[#0A2E22]/10 rounded-xl p-4 space-y-2.5">
                   <div className="text-xs font-semibold text-[#B88B28]">
-                    Personal & Academic
+                    Personal &amp; Career
                   </div>
                   <div>
                     <span className="text-[#10241C]/55 block text-xs">
@@ -106,14 +100,25 @@ export function ProfileModal({profile, onClose}: ProfileModalProps) {
                     </span>
                     <span className="font-medium text-[#10241C]">
                       {profile.education}
+                      {profile.educationDetails
+                        ? ` (${profile.educationDetails})`
+                        : ''}
                     </span>
                   </div>
                   <div>
                     <span className="text-[#10241C]/55 block text-xs">
-                      Profession
+                      Occupation
                     </span>
                     <span className="font-medium text-[#10241C]">
-                      {profile.profession}
+                      {profile.occupation}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[#10241C]/55 block text-xs">
+                      Monthly Income
+                    </span>
+                    <span className="font-medium text-[#10241C]">
+                      {profile.monthlyIncome}
                     </span>
                   </div>
                   <div>
@@ -128,11 +133,11 @@ export function ProfileModal({profile, onClose}: ProfileModalProps) {
 
                 <div className="bg-white border border-[#0A2E22]/10 rounded-xl p-4 space-y-2.5">
                   <div className="text-xs font-semibold text-[#B88B28]">
-                    Family Background
+                    Area &amp; Biradri
                   </div>
                   <div>
                     <span className="text-[#10241C]/55 block text-xs">
-                      Caste & Sect
+                      Caste &amp; Sect
                     </span>
                     <span className="font-medium text-[#10241C]">
                       {profile.caste} · {profile.sect}
@@ -140,18 +145,26 @@ export function ProfileModal({profile, onClose}: ProfileModalProps) {
                   </div>
                   <div>
                     <span className="text-[#10241C]/55 block text-xs">
-                      Father’s Profession
+                      District
                     </span>
                     <span className="font-medium text-[#10241C]">
-                      {profile.fatherOccupation}
+                      {profile.district}
                     </span>
                   </div>
                   <div>
                     <span className="text-[#10241C]/55 block text-xs">
-                      Siblings
+                      Tehsil / City
                     </span>
                     <span className="font-medium text-[#10241C]">
-                      {profile.siblings}
+                      {profile.tehsil}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[#10241C]/55 block text-xs">
+                      Village / Chak Name
+                    </span>
+                    <span className="font-medium text-[#10241C]">
+                      {profile.village}
                     </span>
                   </div>
                 </div>
@@ -160,9 +173,11 @@ export function ProfileModal({profile, onClose}: ProfileModalProps) {
               <div className="bg-white border border-[#0A2E22]/10 rounded-xl p-4 space-y-3 text-sm">
                 <div>
                   <span className="text-xs font-semibold text-[#B88B28] block">
-                    Residence
+                    Family Details
                   </span>
-                  <p className="text-[#10241C] mt-0.5">{profile.residence}</p>
+                  <p className="text-[#10241C] mt-0.5 leading-relaxed">
+                    {profile.familyDetails}
+                  </p>
                 </div>
                 <div className="pt-2 border-t border-[#0A2E22]/8">
                   <span className="text-xs font-semibold text-[#B88B28] block">
@@ -177,29 +192,39 @@ export function ProfileModal({profile, onClose}: ProfileModalProps) {
               <div className="flex items-start gap-2.5 text-xs text-[#10241C]/75 bg-[#0A2E22]/5 border border-[#0A2E22]/10 rounded-xl p-3.5">
                 <ShieldCheck className="w-4 h-4 text-[#0A2E22] shrink-0 mt-0.5" />
                 <p>
-                  In keeping with Islamic family privacy (اعتماد و رازداری), full guardian contact details and family photographs are shared strictly after mutual consent through our senior matchmakers.
+                  In keeping with family privacy (اعتماد و رازداری), guardian contact numbers and home details are shared strictly after mutual consent through our bureau elders.
                 </p>
               </div>
             </div>
 
-            {/* Footer Actions */}
-            <div className="px-5 sm:px-6 py-4 bg-white border-t border-[#0A2E22]/10 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-h-[48px] flex-1 inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] active:scale-[0.98] rounded-xl transition-all whitespace-nowrap"
-              >
-                <MessageCircle className="w-4 h-4 text-[#D8B45A]" />
-                Request Proposal on WhatsApp
-              </a>
-              <a
-                href={BUREAU_PHONE_TEL}
-                className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold text-[#0A2E22] border border-[#0A2E22]/25 hover:bg-[#0A2E22]/5 active:scale-[0.98] rounded-xl transition-all whitespace-nowrap"
-              >
-                <Phone className="w-4 h-4" />
-                Call {BUREAU_PHONE_DISPLAY}
-              </a>
+            {/* Footer Actions — Both Contact Numbers (Call + WhatsApp) */}
+            <div className="px-5 sm:px-6 py-4 bg-white border-t border-[#0A2E22]/10 space-y-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {BUREAU_CONTACTS.map((c) => (
+                  <a
+                    key={c.id}
+                    href={buildWhatsAppUrlFor(c.whatsappDigits, inquiryMessage)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[46px] inline-flex items-center justify-center gap-2 px-4 text-xs sm:text-sm font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] active:scale-[0.98] rounded-xl transition-all whitespace-nowrap tabular-nums"
+                  >
+                    <MessageCircle className="w-4 h-4 text-[#D8B45A] shrink-0" />
+                    WhatsApp ({c.display})
+                  </a>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                {BUREAU_CONTACTS.map((c) => (
+                  <a
+                    key={c.id}
+                    href={c.tel}
+                    className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 text-xs sm:text-sm font-semibold text-[#0A2E22] border border-[#0A2E22]/25 hover:bg-[#0A2E22]/5 active:scale-[0.98] rounded-xl transition-all whitespace-nowrap tabular-nums"
+                  >
+                    <Phone className="w-3.5 h-3.5 text-[#7A1724] shrink-0" />
+                    Call {c.display}
+                  </a>
+                ))}
+              </div>
             </div>
           </motion.div>
         </motion.div>

@@ -25,6 +25,7 @@ import {
   signInWithAdminGoogle,
   signOutAdmin,
 } from '../firebase';
+import {DISTRICT_OPTIONS} from '../data/profiles';
 import {
   deleteRegistrationRecord,
   publishRegistrationToDirectory,
@@ -58,6 +59,7 @@ const STATUS_BADGE: Record<
 
 function toWhatsAppDigits(phone: string): string {
   const digits = phone.replace(/\D/g, '');
+  if (digits.startsWith('0092')) return digits.slice(2);
   if (digits.startsWith('0')) return `92${digits.slice(1)}`;
   if (digits.startsWith('92')) return digits;
   return `92${digits}`;
@@ -77,6 +79,7 @@ export function AdminDashboardPage() {
   const [genderFilter, setGenderFilter] = useState<'all' | 'bride' | 'groom'>(
     'all'
   );
+  const [districtFilter, setDistrictFilter] = useState<string>('All Districts');
   const [statusFilter, setStatusFilter] = useState<'all' | RegistrationStatus>(
     'all'
   );
@@ -141,19 +144,23 @@ export function AdminDashboardPage() {
     const q = searchQuery.trim().toLowerCase();
     return submissions.filter((item) => {
       if (genderFilter !== 'all' && item.gender !== genderFilter) return false;
+      if (districtFilter !== 'All Districts' && item.district !== districtFilter) {
+        return false;
+      }
       if (statusFilter !== 'all' && item.status !== statusFilter) return false;
       if (!q) return true;
       return (
         item.id.toLowerCase().includes(q) ||
         item.displayName.toLowerCase().includes(q) ||
-        item.city.toLowerCase().includes(q) ||
-        item.area.toLowerCase().includes(q) ||
-        item.profession.toLowerCase().includes(q) ||
+        item.district.toLowerCase().includes(q) ||
+        item.tehsil.toLowerCase().includes(q) ||
+        item.village.toLowerCase().includes(q) ||
+        item.occupation.toLowerCase().includes(q) ||
         item.caste.toLowerCase().includes(q) ||
         item.guardianPhone.toLowerCase().includes(q)
       );
     });
-  }, [submissions, genderFilter, statusFilter, searchQuery]);
+  }, [submissions, genderFilter, districtFilter, statusFilter, searchQuery]);
 
   const selectedSubmission = useMemo(
     () =>
@@ -456,17 +463,29 @@ export function AdminDashboardPage() {
             ))}
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1 lg:max-w-xl">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1 lg:max-w-2xl">
             <div className="relative flex-1">
               <Search className="w-4 h-4 text-[#0A2E22]/45 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search name, ID, city, profession, phone..."
+                placeholder="Search name, tehsil, village/chak, caste, phone..."
                 className="w-full min-h-[42px] pl-10 pr-3.5 py-2 text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
               />
             </div>
+
+            <select
+              value={districtFilter}
+              onChange={(e) => setDistrictFilter(e.target.value)}
+              className="min-h-[42px] px-3.5 py-2 text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
+            >
+              {DISTRICT_OPTIONS.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
 
             <select
               value={statusFilter}
@@ -552,8 +571,8 @@ export function AdminDashboardPage() {
                         isSelected ? 'text-[#FAF9F5]/80' : 'text-[#10241C]/70'
                       }`}
                     >
-                      {item.age} yrs · {item.city} ({item.area}) ·{' '}
-                      {item.profession}
+                      {item.age} yrs · {item.tehsil}, {item.district} (
+                      {item.village}) · {item.occupation}
                     </div>
                     <div
                       className={`mt-2 pt-2 border-t text-xs flex items-center justify-between tabular-nums ${
@@ -686,14 +705,6 @@ export function AdminDashboardPage() {
                     </div>
                     <div>
                       <dt className="text-xs text-[#10241C]/55">
-                        City &amp; Area
-                      </dt>
-                      <dd className="font-medium text-[#0A2E22]">
-                        {selectedSubmission.city} ({selectedSubmission.area})
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-[#10241C]/55">
                         Caste &amp; Sect
                       </dt>
                       <dd className="font-medium text-[#0A2E22]">
@@ -704,32 +715,48 @@ export function AdminDashboardPage() {
                       <dt className="text-xs text-[#10241C]/55">Education</dt>
                       <dd className="font-medium text-[#0A2E22]">
                         {selectedSubmission.education}
+                        {selectedSubmission.educationDetails
+                          ? ` (${selectedSubmission.educationDetails})`
+                          : ''}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-[#10241C]/55">Profession</dt>
+                      <dt className="text-xs text-[#10241C]/55">Occupation</dt>
                       <dd className="font-medium text-[#0A2E22]">
-                        {selectedSubmission.profession}
+                        {selectedSubmission.occupation}
                       </dd>
                     </div>
                     <div>
                       <dt className="text-xs text-[#10241C]/55">
-                        Father’s Occupation
+                        Monthly Income
                       </dt>
                       <dd className="font-medium text-[#0A2E22]">
-                        {selectedSubmission.fatherOccupation}
+                        {selectedSubmission.monthlyIncome}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-[#10241C]/55">Siblings</dt>
+                      <dt className="text-xs text-[#10241C]/55">
+                        District &amp; Tehsil / City
+                      </dt>
                       <dd className="font-medium text-[#0A2E22]">
-                        {selectedSubmission.siblings}
+                        {selectedSubmission.district} —{' '}
+                        {selectedSubmission.tehsil}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#10241C]/55">
+                        Village / Chak Name
+                      </dt>
+                      <dd className="font-medium text-[#0A2E22]">
+                        {selectedSubmission.village}
                       </dd>
                     </div>
                     <div className="sm:col-span-2">
-                      <dt className="text-xs text-[#10241C]/55">Residence</dt>
-                      <dd className="font-medium text-[#0A2E22]">
-                        {selectedSubmission.residence}
+                      <dt className="text-xs text-[#10241C]/55">
+                        Family Details
+                      </dt>
+                      <dd className="mt-1 p-3 rounded-xl bg-[#FAF9F5] border border-[#0A2E22]/10 text-[#10241C]/85 leading-relaxed">
+                        {selectedSubmission.familyDetails}
                       </dd>
                     </div>
                     <div className="sm:col-span-2">

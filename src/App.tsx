@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useState} from 'react';
-import {MessageCircle, Phone} from 'lucide-react';
+import {MessageCircle, Phone, X} from 'lucide-react';
 import {MotionConfig} from 'motion/react';
 import {
   MatrimonialProfile,
@@ -8,9 +8,10 @@ import {
   SearchFilters,
 } from './types/marriage';
 import {
+  BUREAU_CONTACTS,
   BUREAU_PHONE_TEL,
   INITIAL_PROFILES,
-  buildWhatsAppUrl,
+  buildWhatsAppUrlFor,
 } from './data/profiles';
 import {Navbar} from './components/Navbar';
 import {HomePage} from './components/HomePage';
@@ -26,17 +27,17 @@ import {AdminDashboardPage} from './components/AdminDashboardPage';
 import {ErrorBoundary} from './components/ErrorBoundary';
 import {subscribePublicProfiles} from './services/registrationService';
 
-const STORAGE_KEY = 'sufi_marriage_custom_profiles_v1';
+const STORAGE_KEY = 'sufi_marriage_custom_profiles_v2';
 
 const PAGE_TITLES: Record<PageId, string> = {
-  home: 'Sufi Marriage Bureau Pakistan',
-  brides: 'Bride Profiles — Sufi Marriage Bureau Pakistan',
-  grooms: 'Groom Profiles — Sufi Marriage Bureau Pakistan',
-  register: 'Registration — Sufi Marriage Bureau Pakistan',
-  stories: 'Success Stories — Sufi Marriage Bureau Pakistan',
-  about: 'About Us — Sufi Marriage Bureau Pakistan',
-  contact: 'Contact Us — Sufi Marriage Bureau Pakistan',
-  admin: 'Admin Dashboard — Sufi Marriage Bureau Pakistan',
+  home: 'Sufi Marriage Bureau — Faisalabad, Nankana Sahib & Sheikhupura',
+  brides: 'Bride Profiles — Sufi Marriage Bureau Punjab',
+  grooms: 'Groom Profiles — Sufi Marriage Bureau Punjab',
+  register: 'Registration — Sufi Marriage Bureau Punjab',
+  stories: 'Success Stories — Sufi Marriage Bureau Punjab',
+  about: 'About Us — Sufi Marriage Bureau Punjab',
+  contact: 'Contact Us — Sufi Marriage Bureau Punjab',
+  admin: 'Admin Dashboard — Sufi Marriage Bureau Punjab',
 };
 
 const PATH_TO_PAGE: Record<string, PageId> = {
@@ -70,6 +71,7 @@ export default function App() {
   const [currentPage, setCurrentPage] = useState<PageId>(getInitialPage);
   const [showIntro, setShowIntro] = useState(() => getInitialPage() !== 'admin');
   const [introKey, setIntroKey] = useState(0);
+  const [waMenuOpen, setWaMenuOpen] = useState(false);
   const [customProfiles, setCustomProfiles] = useState<MatrimonialProfile[]>(
     () => {
       try {
@@ -79,9 +81,9 @@ export default function App() {
         return parsed.map((p) => ({
           ...p,
           maritalStatus:
-            (p.maritalStatus as string) === 'Never Married'
-              ? 'Single'
-              : p.maritalStatus,
+            p.maritalStatus === 'Divorced' || p.maritalStatus === 'Widowed'
+              ? p.maritalStatus
+              : 'Single',
         }));
       } catch {
         return [];
@@ -95,10 +97,10 @@ export default function App() {
     useState<MatrimonialProfile | null>(null);
   const [filters, setFilters] = useState<SearchFilters>({
     query: '',
-    city: 'All Cities',
+    district: 'All Districts',
+    tehsil: 'All Tehsils / Cities',
     ageRange: 'All Ages',
-    educationCategory: 'All Education',
-    professionCategory: 'All Professions',
+    education: 'All Education',
   });
 
   const allProfiles = React.useMemo(() => {
@@ -171,6 +173,9 @@ export default function App() {
     }
   };
 
+  const defaultWaMsg =
+    'Assalam-o-Alaikum Sufi Marriage Bureau, I would like to inquire about rishta services.';
+
   return (
     <ErrorBoundary>
       <MotionConfig reducedMotion="user">
@@ -180,101 +185,147 @@ export default function App() {
           onComplete={handleIntroComplete}
         />
 
-      <div className="min-h-screen flex flex-col bg-[#FAF9F5] text-[#10241C] pb-[56px] lg:pb-0">
-        <Navbar currentPage={currentPage} onNavigate={navigate} />
+        <div className="min-h-screen flex flex-col bg-[#FAF9F5] text-[#10241C] pb-[56px] lg:pb-0">
+          <Navbar currentPage={currentPage} onNavigate={navigate} />
 
-        <main className="flex-1">
-          {currentPage === 'home' && (
-            <HomePage
-              profiles={allProfiles}
-              onSelectProfile={setSelectedProfile}
-              onNavigate={navigate}
-              onQuickSearch={handleQuickSearch}
-              onRegisterProfile={handleRegisterProfile}
-            />
-          )}
-
-          {currentPage === 'brides' && (
-            <DirectoryPage
-              gender="bride"
-              profiles={allProfiles}
-              filters={filters}
-              onFiltersChange={setFilters}
-              onSelectProfile={setSelectedProfile}
-              onNavigate={navigate}
-            />
-          )}
-
-          {currentPage === 'grooms' && (
-            <DirectoryPage
-              gender="groom"
-              profiles={allProfiles}
-              filters={filters}
-              onFiltersChange={setFilters}
-              onSelectProfile={setSelectedProfile}
-              onNavigate={navigate}
-            />
-          )}
-
-          {currentPage === 'register' && (
-            <RegistrationPage
-              onRegisterProfile={handleRegisterProfile}
-              onNavigate={navigate}
-            />
-          )}
-
-          {currentPage === 'stories' && <StoriesPage onNavigate={navigate} />}
-
-          {currentPage === 'about' && <AboutPage onNavigate={navigate} />}
-
-          {currentPage === 'contact' && <ContactPage />}
-
-          {currentPage === 'admin' && <AdminDashboardPage />}
-        </main>
-
-        <Footer onNavigate={navigate} onReplayIntro={handleReplayIntro} />
-
-        {/* Profile Dossier Modal / Mobile Bottom Sheet */}
-        <ProfileModal
-          profile={selectedProfile}
-          onClose={() => setSelectedProfile(null)}
-        />
-
-        {/* Mobile Sticky Bottom Call Now + WhatsApp Bar */}
-        <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-[54px] bg-[#FAF9F5]/95 backdrop-blur-md border-t border-[#0A2E22]/15 px-3 flex items-center gap-2.5">
-          <a
-            href={BUREAU_PHONE_TEL}
-            className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 text-sm font-semibold text-[#7A1724] bg-white border border-[#7A1724]/30 active:scale-[0.98] rounded-xl transition-transform whitespace-nowrap"
-          >
-            <Phone className="w-4 h-4 text-[#7A1724]" />
-            <span>Call Now</span>
-          </a>
-          <a
-            href={buildWhatsAppUrl(
-              'Assalam-o-Alaikum Sufi Marriage Bureau, I would like to inquire about rishta services.'
+          <main className="flex-1">
+            {currentPage === 'home' && (
+              <HomePage
+                profiles={allProfiles}
+                onSelectProfile={setSelectedProfile}
+                onNavigate={navigate}
+                onQuickSearch={handleQuickSearch}
+                onRegisterProfile={handleRegisterProfile}
+              />
             )}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 text-sm font-semibold text-[#FAF9F5] bg-[#0A2E22] active:scale-[0.98] rounded-xl transition-transform whitespace-nowrap"
-          >
-            <MessageCircle className="w-4 h-4 text-[#E8C86E]" />
-            <span>WhatsApp</span>
-          </a>
-        </div>
 
-        {/* Desktop Floating WhatsApp Button */}
-        <a
-          href={buildWhatsAppUrl(
-            'Assalam-o-Alaikum Sufi Marriage Bureau, I would like to inquire about rishta services.'
-          )}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="Chat on WhatsApp 0341-6313726"
-          className="hidden lg:flex fixed bottom-6 right-6 z-30 w-13 h-13 rounded-full bg-[#0A2E22] hover:bg-[#7A1724] text-[#E8C86E] border border-[#E8C86E]/55 shadow-lg items-center justify-center transition-all duration-150 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E8C86E]"
-        >
-          <MessageCircle className="w-6 h-6" />
-        </a>
-      </div>
+            {currentPage === 'brides' && (
+              <DirectoryPage
+                gender="bride"
+                profiles={allProfiles}
+                filters={filters}
+                onFiltersChange={setFilters}
+                onSelectProfile={setSelectedProfile}
+                onNavigate={navigate}
+              />
+            )}
+
+            {currentPage === 'grooms' && (
+              <DirectoryPage
+                gender="groom"
+                profiles={allProfiles}
+                filters={filters}
+                onFiltersChange={setFilters}
+                onSelectProfile={setSelectedProfile}
+                onNavigate={navigate}
+              />
+            )}
+
+            {currentPage === 'register' && (
+              <RegistrationPage
+                onRegisterProfile={handleRegisterProfile}
+                onNavigate={navigate}
+              />
+            )}
+
+            {currentPage === 'stories' && <StoriesPage onNavigate={navigate} />}
+
+            {currentPage === 'about' && <AboutPage onNavigate={navigate} />}
+
+            {currentPage === 'contact' && <ContactPage />}
+
+            {currentPage === 'admin' && <AdminDashboardPage />}
+          </main>
+
+          <Footer onNavigate={navigate} onReplayIntro={handleReplayIntro} />
+
+          {/* Profile Dossier Modal / Mobile Bottom Sheet */}
+          <ProfileModal
+            profile={selectedProfile}
+            onClose={() => setSelectedProfile(null)}
+          />
+
+          {/* Mobile Sticky Bottom Call & WhatsApp Bar */}
+          <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-[54px] bg-[#FAF9F5]/95 backdrop-blur-md border-t border-[#0A2E22]/15 px-3 flex items-center gap-2">
+            <a
+              href={BUREAU_PHONE_TEL}
+              className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[#7A1724] bg-white border border-[#7A1724]/30 active:scale-[0.98] rounded-xl transition-transform whitespace-nowrap tabular-nums"
+            >
+              <Phone className="w-3.5 h-3.5 text-[#7A1724]" />
+              <span>0341-6313726</span>
+            </a>
+            <a
+              href={buildWhatsAppUrlFor(
+                BUREAU_CONTACTS[0].whatsappDigits,
+                defaultWaMsg
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[#FAF9F5] bg-[#0A2E22] active:scale-[0.98] rounded-xl transition-transform whitespace-nowrap"
+            >
+              <MessageCircle className="w-3.5 h-3.5 text-[#E8C86E]" />
+              <span>WhatsApp 1</span>
+            </a>
+            <a
+              href={buildWhatsAppUrlFor(
+                BUREAU_CONTACTS[1].whatsappDigits,
+                defaultWaMsg
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[#0A2E22] bg-[#E8C86E] active:scale-[0.98] rounded-xl transition-transform whitespace-nowrap"
+            >
+              <MessageCircle className="w-3.5 h-3.5 text-[#0A2E22]" />
+              <span>WhatsApp 2</span>
+            </a>
+          </div>
+
+          {/* Desktop Floating Dual WhatsApp & Call Launcher */}
+          <div className="hidden lg:flex fixed bottom-6 right-6 z-30 flex-col items-end gap-2.5">
+            {waMenuOpen && (
+              <div className="bg-white border border-[#0A2E22]/15 rounded-2xl shadow-xl p-3 w-64 space-y-2">
+                <div className="text-xs font-semibold text-[#0A2E22] px-1">
+                  Call &amp; WhatsApp Lines
+                </div>
+                {BUREAU_CONTACTS.map((c) => (
+                  <div
+                    key={c.id}
+                    className="flex items-center justify-between gap-2 bg-[#FAF9F5] border border-[#0A2E22]/10 rounded-xl px-3 py-2"
+                  >
+                    <a
+                      href={c.tel}
+                      className="text-xs font-semibold text-[#0A2E22] hover:text-[#7A1724] inline-flex items-center gap-1.5 tabular-nums"
+                    >
+                      <Phone className="w-3.5 h-3.5 text-[#7A1724]" />
+                      {c.display}
+                    </a>
+                    <a
+                      href={buildWhatsAppUrlFor(c.whatsappDigits, defaultWaMsg)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1 text-[11px] font-semibold bg-[#0A2E22] text-[#E8C86E] hover:bg-[#134635] rounded-lg"
+                    >
+                      WhatsApp
+                    </a>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setWaMenuOpen((prev) => !prev)}
+              aria-label="Open Call and WhatsApp numbers 0341-6313726 and 0308-8402832"
+              className="w-13 h-13 rounded-full bg-[#0A2E22] hover:bg-[#7A1724] text-[#E8C86E] border border-[#E8C86E]/55 shadow-lg flex items-center justify-center transition-all duration-150 hover:scale-105 cursor-pointer"
+            >
+              {waMenuOpen ? (
+                <X className="w-5 h-5" />
+              ) : (
+                <MessageCircle className="w-6 h-6" />
+              )}
+            </button>
+          </div>
+        </div>
       </MotionConfig>
     </ErrorBoundary>
   );

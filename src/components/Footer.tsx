@@ -1,11 +1,7 @@
 import React from 'react';
 import {Phone, MessageCircle, Sparkles} from 'lucide-react';
 import {PageId} from '../types/marriage';
-import {
-  BUREAU_CALL_NUMBERS,
-  BUREAU_WHATSAPP_DISPLAY,
-  buildWhatsAppUrl,
-} from '../data/profiles';
+import {BUREAU_CONTACTS, buildWhatsAppUrlFor} from '../data/profiles';
 
 interface FooterProps {
   onNavigate: (page: PageId) => void;
@@ -26,7 +22,7 @@ export function Footer({onNavigate, onReplayIntro}: FooterProps) {
               اعتماد، رازداری اور بہترین رشتے
             </p>
             <p className="text-sm text-[#FAF9F5]/75 max-w-sm leading-relaxed">
-              Trusted, confidential Muslim matrimonial matchmaking serving respectable families across Lahore, Islamabad, Karachi, and overseas Pakistani communities.
+              Trusted, confidential Muslim matrimonial service serving families across Faisalabad, Nankana Sahib, Sheikhupura, surrounding tehsils, and rural Chaks/villages.
             </p>
             {onReplayIntro && (
               <button
@@ -131,38 +127,39 @@ export function Footer({onNavigate, onReplayIntro}: FooterProps) {
             </div>
           </div>
 
-          {/* Direct Contact */}
+          {/* Direct Contact — Call & WhatsApp on Both Numbers */}
           <div className="md:col-span-3 space-y-3 text-sm">
             <div className="text-xs font-semibold text-[#E8C86E]">
-              Direct Contact
+              Call &amp; WhatsApp Desk
             </div>
-            <div className="space-y-2 text-[#FAF9F5]/85 tabular-nums">
-              {BUREAU_CALL_NUMBERS.map((num, idx) => (
-                <div key={num.display}>
-                  <a
-                    href={num.tel}
-                    className="inline-flex items-center gap-2 hover:text-[#E8C86E] transition-colors"
-                  >
-                    <Phone className="w-4 h-4 text-[#E8C86E]" />
-                    <span>
-                      {idx === 0 ? 'Call' : 'Phone'}: {num.display}
-                    </span>
-                  </a>
+            <div className="space-y-3 text-[#FAF9F5]/85 tabular-nums">
+              {BUREAU_CONTACTS.map((c) => (
+                <div key={c.id} className="space-y-1">
+                  <div>
+                    <a
+                      href={c.tel}
+                      className="inline-flex items-center gap-2 hover:text-[#E8C86E] transition-colors font-semibold"
+                    >
+                      <Phone className="w-4 h-4 text-[#E8C86E]" />
+                      <span>Call: {c.display}</span>
+                    </a>
+                  </div>
+                  <div>
+                    <a
+                      href={buildWhatsAppUrlFor(
+                        c.whatsappDigits,
+                        'Assalam-o-Alaikum, I would like to inquire about Sufi Marriage Bureau.'
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 text-xs text-[#E8C86E]/90 hover:text-white transition-colors"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5 text-[#E8C86E]" />
+                      <span>WhatsApp: {c.display}</span>
+                    </a>
+                  </div>
                 </div>
               ))}
-              <div className="pt-1">
-                <a
-                  href={buildWhatsAppUrl(
-                    'Assalam-o-Alaikum, I would like to inquire about Sufi Marriage Bureau.'
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 hover:text-[#E8C86E] transition-colors"
-                >
-                  <MessageCircle className="w-4 h-4 text-[#E8C86E]" />
-                  <span>WhatsApp: {BUREAU_WHATSAPP_DISPLAY}</span>
-                </a>
-              </div>
             </div>
           </div>
         </div>
@@ -170,8 +167,7 @@ export function Footer({onNavigate, onReplayIntro}: FooterProps) {
         <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#FAF9F5]/65 tabular-nums">
           <p>© 2026 Sufi Marriage Bureau</p>
           <p className="text-center">
-            Call: 0341-6313726 · 0308-8402832 · 0342-6313726 · WhatsApp:{' '}
-            {BUREAU_WHATSAPP_DISPLAY}
+            Call &amp; WhatsApp: 0341-6313726 · 0308-8402832
           </p>
         </div>
       </div>

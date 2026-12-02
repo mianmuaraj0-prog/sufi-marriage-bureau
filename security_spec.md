@@ -1,15 +1,15 @@
 # Firestore Security Specification — Sufi Marriage Bureau
 
 ## 1. Data Invariants
-1. **PII Isolation**: Submitted `registrations/{registrationId}` documents contain private guardian mobile numbers (`guardianPhone`) and optional guardian emails (`guardianEmail`). Only the verified bureau administrator (`islifeknowlage@gmail.com` with `email_verified == true` or an entry in `/admins/{uid}`) may read, list, update, or delete `registrations`.
+1. **PII Isolation**: Submitted `registrations/{registrationId}` documents contain private guardian mobile numbers (`guardianPhone`) and optional guardian emails (`guardianEmail`). Only verified bureau administrators (`islifeknowlage@gmail.com` or `mianmuaraj0@gmail.com` with `email_verified == true`, or an entry in `/admins/{uid}`) may read, list, update, or delete `registrations`.
 2. **Public Approval Separation**: Visitors browsing `publicProfiles/{profileId}` can only read sanitized, admin-published listings that contain zero phone/email PII. Only the verified administrator may create, update, or delete `publicProfiles`.
-3. **Initial State Enforcement**: Publicly submitted `registrations` must start with `status == 'new'`, valid bounded field sizes, matching path ID (`incoming().id == registrationId`), and server timestamps (`createdAt == request.time`, `updatedAt == request.time`).
-4. **Immutable Creation Metadata**: Once a registration is created, `id`, `createdAt`, and `gender` (unless admin) cannot be forged, and `admins/{adminUid}` cannot be self-written by any client.
+3. **Initial State Enforcement**: Publicly submitted `registrations` must start with `status == 'new'`, strict enum validation (`maritalStatus` in `Single/Divorced/Widowed`, `education` in the 7 bureau education tiers, `district` in Faisalabad/Nankana Sahib/Sheikhupura, `tehsil` in the 10 service tehsils/cities), matching path ID (`incoming().id == registrationId`), and server timestamps (`createdAt == request.time`, `updatedAt == request.time`).
+4. **Immutable Creation Metadata**: Once a registration is created, `id` and `createdAt` cannot be modified, and `admins/{adminUid}` cannot be self-written by any client.
 
 ## 2. Adversarial Payloads ("Dirty Dozen" Rejected Cases)
 1. **PII Scraping (Unauthenticated Read)**: Unauthenticated `get` or `list` on `/registrations` -> `PERMISSION_DENIED`.
 2. **PII Scraping (Non-Admin Signed-In User)**: Authenticated Google user with `other@example.com` attempting `list` on `/registrations` -> `PERMISSION_DENIED`.
-3. **Spoofed Unverified Admin Email**: Authenticated token with `email == 'islifeknowlage@gmail.com'` and `email_verified == false` attempting `list` on `/registrations` -> `PERMISSION_DENIED`.
+3. **Spoofed Unverified Admin Email**: Authenticated token with `email == 'mianmuaraj0@gmail.com'` and `email_verified == false` attempting `list` on `/registrations` -> `PERMISSION_DENIED`.
 4. **Self-Approved Registration on Create**: Public submitter creating `/registrations/SMB-B901` with `status: "approved"` -> `PERMISSION_DENIED`.
 5. **Ghost / Shadow Field Injection**: Public submitter adding `"isAdmin": true` or `"verified": true` to `/registrations/SMB-B902` -> `PERMISSION_DENIED`.
 6. **Client Timestamp Forgery**: Public submitter supplying a backdated `createdAt` instead of `request.time` -> `PERMISSION_DENIED`.

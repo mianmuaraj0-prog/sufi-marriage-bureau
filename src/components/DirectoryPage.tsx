@@ -8,9 +8,9 @@ import {
 } from '../types/marriage';
 import {
   AGE_RANGE_OPTIONS,
-  CITY_OPTIONS,
+  DISTRICT_OPTIONS,
   EDUCATION_OPTIONS,
-  PROFESSION_OPTIONS,
+  TEHSIL_OPTIONS,
 } from '../data/profiles';
 import {ProfileCard} from './ProfileCard';
 import {IslamicDivider} from './IslamicOrnament';
@@ -27,10 +27,10 @@ interface DirectoryPageProps {
 
 function matchesAgeRange(age: number, range: string): boolean {
   if (range === 'All Ages') return true;
-  if (range === '20–24') return age >= 20 && age <= 24;
-  if (range === '25–28') return age >= 25 && age <= 28;
-  if (range === '29–33') return age >= 29 && age <= 33;
-  if (range === '34+') return age >= 34;
+  if (range === '18–23') return age >= 18 && age <= 23;
+  if (range === '24–28') return age >= 24 && age <= 28;
+  if (range === '29–34') return age >= 29 && age <= 34;
+  if (range === '35+') return age >= 35;
   return true;
 }
 
@@ -48,22 +48,28 @@ export function DirectoryPage({
     const q = filters.query.trim().toLowerCase();
     return profiles.filter((p) => {
       if (p.gender !== gender) return false;
-      if (filters.city !== 'All Cities' && p.city !== filters.city) return false;
-      if (!matchesAgeRange(p.age, filters.ageRange)) return false;
       if (
-        filters.educationCategory !== 'All Education' &&
-        p.educationCategory !== filters.educationCategory
+        filters.district !== 'All Districts' &&
+        p.district !== filters.district
       ) {
         return false;
       }
       if (
-        filters.professionCategory !== 'All Professions' &&
-        p.professionCategory !== filters.professionCategory
+        filters.tehsil !== 'All Tehsils / Cities' &&
+        p.tehsil !== filters.tehsil
+      ) {
+        return false;
+      }
+      if (!matchesAgeRange(p.age, filters.ageRange)) return false;
+      if (
+        filters.education !== 'All Education' &&
+        p.education !== filters.education
       ) {
         return false;
       }
       if (q) {
-        const haystack = `${p.id} ${p.displayName} ${p.city} ${p.area} ${p.education} ${p.profession} ${p.caste} ${p.sect}`.toLowerCase();
+        const haystack =
+          `${p.id} ${p.displayName} ${p.district} ${p.tehsil} ${p.village} ${p.education} ${p.educationDetails || ''} ${p.occupation} ${p.monthlyIncome} ${p.caste} ${p.sect} ${p.maritalStatus}`.toLowerCase();
         if (!haystack.includes(q)) return false;
       }
       return true;
@@ -72,18 +78,18 @@ export function DirectoryPage({
 
   const hasActiveFilters =
     filters.query.trim() !== '' ||
-    filters.city !== 'All Cities' ||
+    filters.district !== 'All Districts' ||
+    filters.tehsil !== 'All Tehsils / Cities' ||
     filters.ageRange !== 'All Ages' ||
-    filters.educationCategory !== 'All Education' ||
-    filters.professionCategory !== 'All Professions';
+    filters.education !== 'All Education';
 
   const resetFilters = () => {
     onFiltersChange({
       query: '',
-      city: 'All Cities',
+      district: 'All Districts',
+      tehsil: 'All Tehsils / Cities',
       ageRange: 'All Ages',
-      educationCategory: 'All Education',
-      professionCategory: 'All Professions',
+      education: 'All Education',
     });
   };
 
@@ -93,8 +99,8 @@ export function DirectoryPage({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <p className="font-urdu text-xl sm:text-2xl text-[#D8B45A]">
             {isBride
-              ? 'معزز خاندانوں کی تعلیم یافتہ اور باوقار دلہنوں کے رشتے'
-              : 'پاکستان اور بیرونِ ملک مقیم تعلیم یافتہ و خوش اخلاق دولہوں کے رشتے'}
+              ? 'فیصل آباد، ننکانہ صاحب، شیخوپورہ اور دیہات کے باوقار دلہنوں کے رشتے'
+              : 'فیصل آباد، ننکانہ صاحب، شیخوپورہ اور تحصیلوں کے معزز دولہوں کے رشتے'}
           </p>
           <h1 className="font-display text-4xl sm:text-5xl font-semibold text-white mt-3 tracking-tight text-balance">
             {isBride ? 'Verified Bride Profiles' : 'Verified Groom Profiles'}
@@ -102,8 +108,8 @@ export function DirectoryPage({
           <IslamicDivider dark />
           <p className="max-w-2xl mx-auto text-base text-[#FAF9F5]/80 leading-relaxed">
             {isBride
-              ? 'Browse confidential, family-verified bride dossiers across Lahore, Islamabad, Karachi, and overseas Pakistani households.'
-              : 'Explore vetted, career-established groom profiles from respected Muslim families across Pakistan and abroad.'}
+              ? 'Browse verified bride proposals from Faisalabad, Nankana Sahib, Sheikhupura, surrounding tehsils, and rural Chaks.'
+              : 'Explore respected groom dossiers from local farming, business, and working families across Punjab districts and villages.'}
           </p>
 
           {/* Gender Switch Tabs */}
@@ -143,7 +149,7 @@ export function DirectoryPage({
                 htmlFor="directory-search"
                 className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
               >
-                Search by Keyword, Caste or ID
+                Search Village / Chak, Caste, Occupation or ID
               </label>
               <div className="relative">
                 <Search className="w-4 h-4 text-[#0A2E22]/45 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -154,7 +160,7 @@ export function DirectoryPage({
                   onChange={(e) =>
                     onFiltersChange({...filters, query: e.target.value})
                   }
-                  placeholder="e.g. Doctor, Syed, DHA, SMB-B101..."
+                  placeholder="e.g. Arain, Chak 103, Zamindara, Khurrianwala..."
                   className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl text-[#10241C] placeholder:text-[#10241C]/40 focus:outline-none focus:border-[#0A2E22]"
                 />
               </div>
@@ -162,22 +168,45 @@ export function DirectoryPage({
 
             <div>
               <label
-                htmlFor="filter-city"
+                htmlFor="filter-district"
                 className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
               >
-                City
+                District
               </label>
               <select
-                id="filter-city"
-                value={filters.city}
+                id="filter-district"
+                value={filters.district}
                 onChange={(e) =>
-                  onFiltersChange({...filters, city: e.target.value})
+                  onFiltersChange({...filters, district: e.target.value})
                 }
                 className="w-full min-h-[44px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl text-[#10241C] focus:outline-none focus:border-[#0A2E22]"
               >
-                {CITY_OPTIONS.map((city) => (
-                  <option key={city} value={city}>
-                    {city}
+                {DISTRICT_OPTIONS.map((dist) => (
+                  <option key={dist} value={dist}>
+                    {dist}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="filter-tehsil"
+                className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
+              >
+                Tehsil / City
+              </label>
+              <select
+                id="filter-tehsil"
+                value={filters.tehsil}
+                onChange={(e) =>
+                  onFiltersChange({...filters, tehsil: e.target.value})
+                }
+                className="w-full min-h-[44px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl text-[#10241C] focus:outline-none focus:border-[#0A2E22]"
+              >
+                {TEHSIL_OPTIONS.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
                   </option>
                 ))}
               </select>
@@ -215,11 +244,11 @@ export function DirectoryPage({
               </label>
               <select
                 id="filter-education"
-                value={filters.educationCategory}
+                value={filters.education}
                 onChange={(e) =>
                   onFiltersChange({
                     ...filters,
-                    educationCategory: e.target.value,
+                    education: e.target.value,
                   })
                 }
                 className="w-full min-h-[44px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl text-[#10241C] focus:outline-none focus:border-[#0A2E22]"
@@ -227,32 +256,6 @@ export function DirectoryPage({
                 {EDUCATION_OPTIONS.map((edu) => (
                   <option key={edu} value={edu}>
                     {edu}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="filter-profession"
-                className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
-              >
-                Profession
-              </label>
-              <select
-                id="filter-profession"
-                value={filters.professionCategory}
-                onChange={(e) =>
-                  onFiltersChange({
-                    ...filters,
-                    professionCategory: e.target.value,
-                  })
-                }
-                className="w-full min-h-[44px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl text-[#10241C] focus:outline-none focus:border-[#0A2E22]"
-              >
-                {PROFESSION_OPTIONS.map((prof) => (
-                  <option key={prof} value={prof}>
-                    {prof}
                   </option>
                 ))}
               </select>
@@ -301,7 +304,7 @@ export function DirectoryPage({
               No Matching Profiles Found
             </h2>
             <p className="mt-2 text-sm text-[#10241C]/70 leading-relaxed">
-              We maintain many private off-directory family dossiers that are shared upon direct consultation. Try widening your search criteria or contact our matchmakers directly.
+              We maintain many private off-directory family dossiers across Faisalabad, Nankana Sahib, and Sheikhupura villages. Try widening your search or contact our bureau directly.
             </p>
             <div className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
               <button

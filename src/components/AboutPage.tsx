@@ -2,9 +2,9 @@ import React from 'react';
 import {ShieldCheck, Users, HeartHandshake, Lock} from 'lucide-react';
 import {PageId} from '../types/marriage';
 import {
-  BUREAU_PHONE_DISPLAY,
+  BUREAU_CONTACTS,
   BUREAU_STATISTICS,
-  buildWhatsAppUrl,
+  buildWhatsAppUrlFor,
 } from '../data/profiles';
 import {IslamicDivider} from './IslamicOrnament';
 import {AnimatedStatNumber, RevealSection} from './MotionPrimitives';
@@ -26,7 +26,7 @@ export function AboutPage({onNavigate}: AboutPageProps) {
           </h1>
           <IslamicDivider dark />
           <p className="max-w-2xl mx-auto text-base text-[#FAF9F5]/80 leading-relaxed">
-            Built on traditional Pakistani family values and Islamic modesty, connecting dignified households across Pakistan and abroad with integrity.
+            Serving local rural Chaks, villages, and towns across Faisalabad, Nankana Sahib, and Sheikhupura with traditional Punjabi family values and Islamic modesty.
           </p>
         </div>
       </section>
@@ -48,22 +48,22 @@ export function AboutPage({onNavigate}: AboutPageProps) {
             <div className="lg:col-span-7 flex flex-col justify-center space-y-6">
               <div>
                 <p className="text-xs sm:text-sm font-semibold text-[#B88B28]">
-                  Our Heritage & Charter
+                  Our Local Heritage &amp; Charter
                 </p>
                 <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#0A2E22] mt-1">
-                  A Dignified Alternative to Public Rishta Apps
+                  Trusted Matchmaking for Villages, Tehsils &amp; Nearby Cities
                 </h2>
               </div>
 
               <p className="text-base text-[#10241C]/80 leading-relaxed">
-                Finding a compatible life partner in Pakistan requires far more than browsing unverified profiles online. Respectable families seek confidentiality, genuine background verification, and guidance from elders who understand cultural nuances across Lahore, Islamabad, Karachi, and overseas communities.
+                Most big-city websites overlook local Punjabi families living in villages, Chaks, and tehsil towns. Sufi Marriage Bureau focuses directly on honest, family-verified matches across Faisalabad, Nankana Sahib, and Sheikhupura districts — including Khurrianwala, Manawala, Shahkot, Sangla Hill, Safdarabad, Muridke, and Ferozewala.
               </p>
               <p className="text-base text-[#10241C]/80 leading-relaxed">
                 Sufi Marriage Bureau was established with one enduring promise:{' '}
                 <span className="font-urdu text-lg text-[#0A2E22] font-semibold">
                   اعتماد، رازداری اور بہترین رشتے
                 </span>{' '}
-                — Trust, Privacy, and the Finest Proposals. Every candidate dossier is reviewed personally with parents or guardians before any introduction takes place.
+                — Trust, Privacy, and the Finest Proposals. Every candidate profile is verified with parents or elders before any family visit is arranged.
               </p>
 
               {/* Statistics Row */}
@@ -96,39 +96,39 @@ export function AboutPage({onNavigate}: AboutPageProps) {
                     Strict Confidentiality
                   </h3>
                   <p className="mt-1.5 text-sm text-[#10241C]/75 leading-relaxed">
-                    Private photos, residential addresses, and phone numbers are never exposed publicly on the web.
+                    Private photos, home addresses, and phone numbers are never shared publicly online.
                   </p>
                 </div>
                 <div className="bg-white border border-[#0A2E22]/12 rounded-xl p-5">
                   <ShieldCheck className="w-5 h-5 text-[#B88B28]" />
                   <h3 className="font-display text-xl font-semibold text-[#0A2E22] mt-3">
-                    Verified Credentials
+                    Local Verification
                   </h3>
                   <p className="mt-1.5 text-sm text-[#10241C]/75 leading-relaxed">
-                    Academic qualifications, careers, and family backgrounds are cross-checked with guardians.
+                    Caste, occupation, monthly income, and family reputation are verified directly with elders.
                   </p>
                 </div>
                 <div className="bg-white border border-[#0A2E22]/12 rounded-xl p-5">
                   <Users className="w-5 h-5 text-[#B88B28]" />
                   <h3 className="font-display text-xl font-semibold text-[#0A2E22] mt-3">
-                    All Major Cities & Overseas
+                    Villages, Chaks &amp; Tehsils
                   </h3>
                   <p className="mt-1.5 text-sm text-[#10241C]/75 leading-relaxed">
-                    Serving families in Lahore, Karachi, Islamabad, Rawalpindi, Multan, Faisalabad, UK, UAE, and Canada.
+                    Serving Faisalabad, Nankana Sahib, Sheikhupura, Khurrianwala, Manawala, Shahkot, Sangla Hill, Safdarabad, Muridke &amp; Ferozewala.
                   </p>
                 </div>
                 <div className="bg-white border border-[#0A2E22]/12 rounded-xl p-5">
                   <HeartHandshake className="w-5 h-5 text-[#B88B28]" />
                   <h3 className="font-display text-xl font-semibold text-[#0A2E22] mt-3">
-                    Guardian-Led Introductions
+                    Equal Respect for All
                   </h3>
                   <p className="mt-1.5 text-sm text-[#10241C]/75 leading-relaxed">
-                    Every step from initial shortlisting to family meeting follows Islamic courtesy and mutual respect.
+                    Whether uneducated, matric, graduate, farmer, worker, or business family—every proposal is handled with dignity.
                   </p>
                 </div>
               </div>
 
-              <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <div className="pt-2 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3">
                 <button
                   type="button"
                   onClick={() => onNavigate('register')}
@@ -136,16 +136,20 @@ export function AboutPage({onNavigate}: AboutPageProps) {
                 >
                   Register Family Profile
                 </button>
-                <a
-                  href={buildWhatsAppUrl(
-                    'Assalam-o-Alaikum, I would like to learn more about Sufi Marriage Bureau membership and services.'
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="min-h-[48px] inline-flex items-center justify-center px-6 text-sm sm:text-base font-semibold text-[#0A2E22] border border-[#0A2E22]/25 hover:bg-[#0A2E22]/5 rounded-xl transition-colors"
-                >
-                  Speak With Us · {BUREAU_PHONE_DISPLAY}
-                </a>
+                {BUREAU_CONTACTS.map((c) => (
+                  <a
+                    key={c.id}
+                    href={buildWhatsAppUrlFor(
+                      c.whatsappDigits,
+                      'Assalam-o-Alaikum, I would like to learn more about Sufi Marriage Bureau services.'
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[48px] inline-flex items-center justify-center px-5 text-sm font-semibold text-[#0A2E22] border border-[#0A2E22]/25 hover:bg-[#0A2E22]/5 rounded-xl transition-colors tabular-nums"
+                  >
+                    WhatsApp {c.display}
+                  </a>
+                ))}
               </div>
             </div>
           </div>

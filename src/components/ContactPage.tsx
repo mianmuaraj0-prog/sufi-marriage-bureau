@@ -1,11 +1,6 @@
 import React from 'react';
 import {Phone, MessageCircle, MapPin, Clock} from 'lucide-react';
-import {
-  BUREAU_CALL_NUMBERS,
-  BUREAU_PHONE_TEL,
-  BUREAU_WHATSAPP_DISPLAY,
-  buildWhatsAppUrl,
-} from '../data/profiles';
+import {BUREAU_CONTACTS, buildWhatsAppUrlFor} from '../data/profiles';
 import {IslamicDivider} from './IslamicOrnament';
 import {ContactFormCard} from './ContactFormCard';
 import {RevealSection} from './MotionPrimitives';
@@ -23,7 +18,7 @@ export function ContactPage() {
           </h1>
           <IslamicDivider dark />
           <p className="max-w-2xl mx-auto text-base text-[#FAF9F5]/80 leading-relaxed">
-            Reach our senior matrimonial desk directly by phone, WhatsApp, or private family appointment.
+            Reach our Punjab matrimonial desk directly by Call or WhatsApp for Faisalabad, Nankana Sahib, Sheikhupura, and surrounding villages/tehsils.
           </p>
         </div>
       </section>
@@ -44,54 +39,52 @@ export function ContactPage() {
               </div>
               <div className="p-6 space-y-4">
                 <h2 className="font-display text-2xl font-semibold text-[#0A2E22]">
-                  Direct Family Desk
+                  Direct Family Desk (Call &amp; WhatsApp)
                 </h2>
                 <div className="space-y-3 text-sm text-[#10241C]/80">
-                  <div className="flex items-start gap-3">
-                    <Phone className="w-4 h-4 text-[#B88B28] mt-1 shrink-0" />
-                    <div>
-                      <span className="block text-xs text-[#10241C]/55">
-                        Official Call Lines
-                      </span>
-                      <div className="flex flex-col gap-1 mt-0.5 tabular-nums">
-                        {BUREAU_CALL_NUMBERS.map((num) => (
-                          <a
-                            key={num.display}
-                            href={num.tel}
-                            className="font-semibold text-[#0A2E22] hover:text-[#B88B28]"
-                          >
-                            {num.display}
-                          </a>
-                        ))}
+                  {BUREAU_CONTACTS.map((c, idx) => (
+                    <div
+                      key={c.id}
+                      className="rounded-xl border border-[#0A2E22]/10 bg-[#FAF9F5] p-3.5 space-y-2.5"
+                    >
+                      <div className="text-xs font-semibold text-[#B88B28]">
+                        Official Line {idx + 1} · Call + WhatsApp
+                      </div>
+                      <div className="text-lg font-semibold text-[#0A2E22] tabular-nums">
+                        {c.display}
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <a
+                          href={c.tel}
+                          className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold text-[#0A2E22] bg-white border border-[#0A2E22]/20 hover:bg-[#0A2E22]/5 rounded-lg"
+                        >
+                          <Phone className="w-3.5 h-3.5 text-[#7A1724]" />
+                          Call Now
+                        </a>
+                        <a
+                          href={buildWhatsAppUrlFor(
+                            c.whatsappDigits,
+                            'Assalam-o-Alaikum, I would like to connect with Sufi Marriage Bureau.'
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] rounded-lg"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5 text-[#D8B45A]" />
+                          WhatsApp
+                        </a>
                       </div>
                     </div>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <MessageCircle className="w-4 h-4 text-[#B88B28] mt-1 shrink-0" />
-                    <div>
-                      <span className="block text-xs text-[#10241C]/55">
-                        WhatsApp Matchmaking Desk
-                      </span>
-                      <a
-                        href={buildWhatsAppUrl(
-                          'Assalam-o-Alaikum, I would like to connect with Sufi Marriage Bureau.'
-                        )}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-semibold text-[#0A2E22] hover:text-[#B88B28] tabular-nums"
-                      >
-                        {BUREAU_WHATSAPP_DISPLAY} (Chat on WhatsApp)
-                      </a>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-3">
+                  ))}
+
+                  <div className="flex items-start gap-3 pt-1">
                     <MapPin className="w-4 h-4 text-[#B88B28] mt-1 shrink-0" />
                     <div>
                       <span className="block text-xs text-[#10241C]/55">
-                        Head Office & Nationwide Service
+                        Primary Service Districts &amp; Tehsils
                       </span>
                       <span className="font-medium text-[#10241C]">
-                        Gulberg III, Lahore · Serving All Pakistan & Overseas Families
+                        Faisalabad, Nankana Sahib, Sheikhupura (Khurrianwala, Manawala, Shahkot, Sangla Hill, Safdarabad, Muridke, Ferozewala &amp; Villages)
                       </span>
                     </div>
                   </div>
@@ -106,27 +99,6 @@ export function ContactPage() {
                       </span>
                     </div>
                   </div>
-                </div>
-
-                <div className="pt-3 grid grid-cols-2 gap-3">
-                  <a
-                    href={BUREAU_PHONE_TEL}
-                    className="min-h-[46px] inline-flex items-center justify-center gap-2 px-4 text-sm font-semibold text-[#0A2E22] border border-[#0A2E22]/25 hover:bg-[#0A2E22]/5 rounded-xl transition-colors whitespace-nowrap"
-                  >
-                    <Phone className="w-4 h-4" />
-                    Call Now
-                  </a>
-                  <a
-                    href={buildWhatsAppUrl(
-                      'Assalam-o-Alaikum Sufi Marriage Bureau, I would like to inquire about your services.'
-                    )}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="min-h-[46px] inline-flex items-center justify-center gap-2 px-4 text-sm font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] rounded-xl transition-colors whitespace-nowrap"
-                  >
-                    <MessageCircle className="w-4 h-4 text-[#D8B45A]" />
-                    WhatsApp
-                  </a>
                 </div>
               </div>
             </div>
