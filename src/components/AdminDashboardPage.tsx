@@ -1,27 +1,41 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {User, onAuthStateChanged} from 'firebase/auth';
 import {
+  ArrowLeft,
+  BarChart3,
+  Building2,
+  Calendar,
   Camera,
   Check,
   CheckCircle2,
   Copy,
   ExternalLink,
+  Eye,
   Globe,
   Loader2,
   Lock,
   LogOut,
   Mail,
+  MapPin,
   MessageCircle,
+  MessageSquare,
   Phone,
+  PhoneCall,
   Search,
   ShieldAlert,
   ShieldCheck,
   Trash2,
+  TrendingUp,
+  UserCheck,
+  Users,
 } from 'lucide-react';
 import {
+  FeedbackMessage,
+  FeedbackStatus,
   PageId,
   RegistrationStatus,
   RegistrationSubmission,
+  SiteDailyStat,
 } from '../types/marriage';
 import {
   ADMIN_EMAIL,
@@ -44,12 +58,22 @@ import {
   unpublishFromDirectory,
   updateRegistrationRecord,
 } from '../services/registrationService';
+import {
+  deleteFeedbackMessage,
+  getPakistanDateKeys,
+  subscribeFeedbackMessages,
+  subscribeSiteDailyStats,
+  updateFeedbackMessageStatus,
+} from '../services/analyticsService';
 import {IslamicDivider} from './IslamicOrnament';
 import {SearchableDropdown} from './LocationSelector';
+import {AdminChartsAndReports} from './AdminChartsAndReports';
 
 interface AdminDashboardPageProps {
   onNavigate?: (page: PageId) => void;
 }
+
+type AdminTab = 'overview' | 'registrations' | 'feedback';
 
 const STATUS_BADGE: Record<
   RegistrationStatus,
@@ -87,7 +111,13 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
+  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [submissions, setSubmissions] = useState<RegistrationSubmission[]>([]);
+  const [dailyStats, setDailyStats] = useState<SiteDailyStat[]>([]);
+  const [feedbackMessages, setFeedbackMessages] = useState<FeedbackMessage[]>(
+    []
+  );
+
   const [loadingData, setLoadingData] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
   const [emailReady, setEmailReady] = useState<boolean | null>(null);
@@ -97,6 +127,7 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
   );
   const [copiedDomain, setCopiedDomain] = useState(false);
 
+  // Registrations tab filters
   const [genderFilter, setGenderFilter] = useState<'all' | 'bride' | 'groom'>(
     'all'
   );
@@ -106,6 +137,16 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
   );
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
+
+  // Feedback tab filters
+  const [feedbackStatusFilter, setFeedbackStatusFilter] = useState<
+    'all' | FeedbackStatus
+  >('all');
+  const [feedbackSearch, setFeedbackSearch] = useState('');
+  const [confirmDeleteFeedbackId, setConfirmDeleteFeedbackId] = useState<
+    string | null
+  >(null);
 
   const [notesDraft, setNotesDraft] = useState('');
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
@@ -148,13 +189,15 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
   useEffect(() => {
     if (!authReady || !isAuthorizedAdmin) {
       setSubmissions([]);
+      setDailyStats([]);
+      setFeedbackMessages([]);
       return;
     }
 
     setLoadingData(true);
     setDataError(null);
 
-    const unsub = subscribeAllRegistrations(
+    const unsubRegs = subscribeAllRegistrations(
       (items) => {
         setSubmissions(items);
         setLoadingData(false);
@@ -167,6 +210,24 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
         console.error('Failed to load admin submissions:', err);
         setDataError('Could not load submissions. Check admin permissions.');
         setLoadingData(false);
+      }
+    );
+
+    const unsubStats = subscribeSiteDailyStats(
+      (items) => {
+        setDailyStats(items);
+      },
+      (err) => {
+        console.error('Failed to load daily traffic analytics:', err);
+      }
+    );
+
+    const unsubFeedback = subscribeFeedbackMessages(
+      (items) => {
+        setFeedbackMessages(items);
+      },
+      (err) => {
+        console.error('Failed to load feedback messages:', err);
       }
     );
 
@@ -202,7 +263,11 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
       )
       .catch(() => undefined);
 
-    return () => unsub();
+    return () => {
+      unsubRegs();
+      unsubStats();
+      unsubFeedback();
+    };
   }, [authReady, isAuthorizedAdmin]);
 
   const filteredSubmissions = useMemo(() => {
@@ -241,12 +306,115 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
     setConfirmDeleteId(null);
   }, [selectedSubmission?.id, selectedSubmission?.adminNotes]);
 
-  const counts = useMemo(() => {
-    const brides = submissions.filter((s) => s.gender === 'bride').length;
-    const grooms = submissions.filter((s) => s.gender === 'groom').length;
-    const pending = submissions.filter((s) => s.status === 'new').length;
-    return {total: submissions.length, brides, grooms, pending};
-  }, [submissions]);
+  const filteredFeedback = useMemo(() => {
+    const q = feedbackSearch.trim().toLowerCase();
+    return feedbackMessages.filter((item) => {
+      if (
+        feedbackStatusFilter !== 'all' &&
+        item.status !== feedbackStatusFilter
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        item.name.toLowerCase().includes(q) ||
+        item.phone.toLowerCase().includes(q) ||
+        item.district.toLowerCase().includes(q) ||
+        item.tehsil.toLowerCase().includes(q) ||
+        item.message.toLowerCase().includes(q) ||
+        item.id.toLowerCase().includes(q)
+      );
+    });
+  }, [feedbackMessages, feedbackStatusFilter, feedbackSearch]);
+
+  // Real-time computation of all 12 Dashboard Stats in Asia/Karachi calendar time
+  const metrics = useMemo(() => {
+    const {dayKey: todayKey, monthKey: currentMonthKey} = getPakistanDateKeys();
+
+    let totalVisitors = 0;
+    let todayVisitors = 0;
+    let monthlyVisitors = 0;
+    let totalWhatsappClicks = 0;
+    let todayWhatsappClicks = 0;
+    let totalCallClicks = 0;
+    let todayCallClicks = 0;
+
+    for (const stat of dailyStats) {
+      totalVisitors += stat.visitors;
+      totalWhatsappClicks += stat.whatsappClicks;
+      totalCallClicks += stat.callClicks;
+      if (stat.dayKey === todayKey) {
+        todayVisitors += stat.visitors;
+        todayWhatsappClicks += stat.whatsappClicks;
+        todayCallClicks += stat.callClicks;
+      }
+      if (stat.monthKey === currentMonthKey) {
+        monthlyVisitors += stat.visitors;
+      }
+    }
+
+    let brides = 0;
+    let grooms = 0;
+    let newToday = 0;
+    let pendingReview = 0;
+    const districtSet = new Set<string>();
+    const tehsilSet = new Set<string>();
+    const districtCounts = new Map<string, number>();
+
+    for (const reg of submissions) {
+      if (reg.gender === 'bride') brides += 1;
+      else grooms += 1;
+      if (reg.status === 'new') pendingReview += 1;
+      const regDay = getPakistanDateKeys(new Date(reg.createdAtMs)).dayKey;
+      if (regDay === todayKey) newToday += 1;
+      if (reg.district) {
+        districtSet.add(reg.district);
+        districtCounts.set(
+          reg.district,
+          (districtCounts.get(reg.district) || 0) + 1
+        );
+      }
+      if (reg.tehsil) {
+        tehsilSet.add(`${reg.district}::${reg.tehsil}`);
+      }
+    }
+
+    let topDistrict = '—';
+    let topDistrictCount = 0;
+    for (const [dName, dCount] of districtCounts.entries()) {
+      if (dCount > topDistrictCount) {
+        topDistrict = dName;
+        topDistrictCount = dCount;
+      }
+    }
+
+    const newFeedbackCount = feedbackMessages.filter(
+      (f) => f.status === 'new'
+    ).length;
+
+    return {
+      todayKey,
+      currentMonthKey,
+      totalVisitors,
+      todayVisitors,
+      monthlyVisitors,
+      totalRegistrations: submissions.length,
+      newRegistrationsToday: newToday,
+      brides,
+      grooms,
+      pendingReview,
+      distinctDistricts: districtSet.size,
+      distinctTehsils: tehsilSet.size,
+      topDistrict,
+      topDistrictCount,
+      totalWhatsappClicks,
+      todayWhatsappClicks,
+      totalCallClicks,
+      todayCallClicks,
+      totalFeedbackMessages: feedbackMessages.length,
+      newFeedbackCount,
+    };
+  }, [dailyStats, submissions, feedbackMessages]);
 
   const showToast = (msg: string) => {
     setFeedbackToast(msg);
@@ -358,10 +526,44 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
     try {
       await deleteRegistrationRecord(id);
       setConfirmDeleteId(null);
+      setMobileDetailOpen(false);
       showToast(`Profile ${id} deleted.`);
     } catch (err) {
       console.error('Delete error:', err);
       showToast('Could not delete profile.');
+    } finally {
+      setBusyActionId(null);
+    }
+  };
+
+  const handleFeedbackStatusToggle = async (msg: FeedbackMessage) => {
+    const nextStatus: FeedbackStatus =
+      msg.status === 'new' ? 'reviewed' : 'new';
+    setBusyActionId(msg.id);
+    try {
+      await updateFeedbackMessageStatus(msg.id, nextStatus);
+      showToast(
+        nextStatus === 'reviewed'
+          ? `Message from ${msg.name} marked as reviewed.`
+          : `Message from ${msg.name} marked as new.`
+      );
+    } catch (err) {
+      console.error('Feedback status update error:', err);
+      showToast('Could not update message status.');
+    } finally {
+      setBusyActionId(null);
+    }
+  };
+
+  const handleDeleteFeedback = async (id: string) => {
+    setBusyActionId(id);
+    try {
+      await deleteFeedbackMessage(id);
+      setConfirmDeleteFeedbackId(null);
+      showToast('Feedback message deleted.');
+    } catch (err) {
+      console.error('Delete feedback error:', err);
+      showToast('Could not delete feedback message.');
     } finally {
       setBusyActionId(null);
     }
@@ -388,7 +590,7 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
             </h1>
             <IslamicDivider dark />
             <p className="text-sm sm:text-base text-[#FAF9F5]/80 max-w-xl mx-auto">
-              Authorized matchmaker access for viewing submitted bride &amp; groom dossiers and confidential guardian contacts.
+              Authorized matchmaker access for viewing submitted bride &amp; groom dossiers, traffic analytics, and confidential guardian contacts.
             </p>
           </div>
         </section>
@@ -568,24 +770,24 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
   return (
     <div className="pb-20">
       {/* Admin Header */}
-      <section className="bg-[#0A2E22] text-[#FAF9F5] py-10 border-b border-[#D8B45A]/25">
+      <section className="bg-[#0A2E22] text-[#FAF9F5] py-8 sm:py-10 border-b border-[#D8B45A]/25">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <p className="font-urdu text-lg text-[#E8C86E]">
               صوفی میرج بیورو — ایڈمن ڈیش بورڈ
             </p>
             <h1 className="font-display text-3xl sm:text-4xl font-semibold text-white">
-              Submitted Profiles &amp; Inquiries
+              Admin Operations &amp; Analytics
             </h1>
             <p className="mt-1 text-xs sm:text-sm text-[#FAF9F5]/75">
               Signed in as <span className="text-[#E8C86E]">{user.email}</span>
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             {emailReady !== null && (
               <div
-                className={`px-3.5 py-2 rounded-xl text-xs font-medium border flex items-center gap-2 ${
+                className={`px-3 py-2 rounded-xl text-xs font-medium border flex items-center gap-1.5 ${
                   emailReady
                     ? 'bg-[#071D15]/70 border-[#E8C86E]/35 text-[#E8C86E]'
                     : 'bg-[#7A1724]/40 border-[#E8C86E]/30 text-[#FAF9F5]'
@@ -599,7 +801,7 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
             )}
             {whatsappConfigured !== null && (
               <div
-                className={`px-3.5 py-2 rounded-xl text-xs font-medium border flex items-center gap-2 ${
+                className={`px-3 py-2 rounded-xl text-xs font-medium border flex items-center gap-1.5 ${
                   whatsappConfigured
                     ? 'bg-[#071D15]/70 border-[#E8C86E]/35 text-[#E8C86E]'
                     : 'bg-[#7A1724]/40 border-[#E8C86E]/30 text-[#FAF9F5]'
@@ -607,7 +809,7 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
               >
                 <MessageCircle className="w-3.5 h-3.5 shrink-0" />
                 {whatsappConfigured
-                  ? 'Instant WhatsApp Active (2 Lines)'
+                  ? 'WhatsApp Active (2 Lines)'
                   : 'Complete WhatsApp Setup'}
               </div>
             )}
@@ -621,9 +823,61 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
             </button>
           </div>
         </div>
+
+        {/* Mobile-Friendly Segmented Navigation Bar */}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab('overview')}
+              className={`min-h-[44px] px-4 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold rounded-xl border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                activeTab === 'overview'
+                  ? 'bg-[#D8B45A] text-[#071D15] border-[#D8B45A]'
+                  : 'bg-[#071D15]/55 text-[#FAF9F5] border-white/15 hover:bg-white/10'
+              }`}
+            >
+              <BarChart3 className="w-4 h-4" />
+              Overview &amp; Charts
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('registrations');
+                setMobileDetailOpen(false);
+              }}
+              className={`min-h-[44px] px-4 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold rounded-xl border transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
+                activeTab === 'registrations'
+                  ? 'bg-[#D8B45A] text-[#071D15] border-[#D8B45A]'
+                  : 'bg-[#071D15]/55 text-[#FAF9F5] border-white/15 hover:bg-white/10'
+              }`}
+            >
+              <Users className="w-4 h-4" />
+              Registrations ({metrics.totalRegistrations})
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('feedback')}
+              className={`min-h-[44px] px-4 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold rounded-xl border transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
+                activeTab === 'feedback'
+                  ? 'bg-[#D8B45A] text-[#071D15] border-[#D8B45A]'
+                  : 'bg-[#071D15]/55 text-[#FAF9F5] border-white/15 hover:bg-white/10'
+              }`}
+            >
+              <MessageSquare className="w-4 h-4" />
+              Feedback Messages ({metrics.totalFeedbackMessages})
+              {metrics.newFeedbackCount > 0 && (
+                <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-[#7A1724] text-white">
+                  {metrics.newFeedbackCount} new
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
       </section>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 space-y-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 space-y-6">
         {feedbackToast && (
           <div className="rounded-xl bg-[#0A2E22] text-[#FAF9F5] px-4 py-3 text-sm flex items-center gap-2 shadow-md">
             <CheckCircle2 className="w-4 h-4 text-[#E8C86E] shrink-0" />
@@ -653,511 +907,921 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
           </div>
         )}
 
-        {/* KPI Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white border border-[#0A2E22]/12 rounded-2xl p-4 sm:p-5">
-            <div className="text-xs text-[#10241C]/60 font-medium">
-              Total Submitted
-            </div>
-            <div className="font-display text-3xl font-semibold text-[#0A2E22] mt-1 tabular-nums">
-              {counts.total}
-            </div>
-          </div>
-          <div className="bg-white border border-[#0A2E22]/12 rounded-2xl p-4 sm:p-5">
-            <div className="text-xs text-[#10241C]/60 font-medium">
-              Bride Profiles
-            </div>
-            <div className="font-display text-3xl font-semibold text-[#7A1724] mt-1 tabular-nums">
-              {counts.brides}
-            </div>
-          </div>
-          <div className="bg-white border border-[#0A2E22]/12 rounded-2xl p-4 sm:p-5">
-            <div className="text-xs text-[#10241C]/60 font-medium">
-              Groom Profiles
-            </div>
-            <div className="font-display text-3xl font-semibold text-[#0A2E22] mt-1 tabular-nums">
-              {counts.grooms}
-            </div>
-          </div>
-          <div className="bg-white border border-[#0A2E22]/12 rounded-2xl p-4 sm:p-5">
-            <div className="text-xs text-[#10241C]/60 font-medium">
-              New / Pending Review
-            </div>
-            <div className="font-display text-3xl font-semibold text-[#B88B28] mt-1 tabular-nums">
-              {counts.pending}
-            </div>
-          </div>
-        </div>
-
-        {/* Filters */}
-        <div className="bg-white border border-[#0A2E22]/15 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-2">
-            {(['all', 'bride', 'groom'] as const).map((g) => (
-              <button
-                key={g}
-                type="button"
-                onClick={() => setGenderFilter(g)}
-                className={`min-h-[40px] px-4 text-xs sm:text-sm font-semibold rounded-xl border transition-colors cursor-pointer ${
-                  genderFilter === g
-                    ? 'bg-[#0A2E22] text-white border-[#0A2E22]'
-                    : 'bg-[#FAF9F5] text-[#10241C] border-[#0A2E22]/15 hover:border-[#0A2E22]/35'
-                }`}
-              >
-                {g === 'all'
-                  ? 'All Categories'
-                  : g === 'bride'
-                    ? 'Bride Profiles'
-                    : 'Groom Profiles'}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3 flex-1 lg:max-w-2xl">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-[#0A2E22]/45 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search name, tehsil, village/chak, caste, phone..."
-                className="w-full min-h-[46px] pl-10 pr-3.5 py-2 text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
-              />
-            </div>
-
-            <div className="sm:w-52">
-              <SearchableDropdown
-                id="admin-district-filter"
-                label="District"
-                value={districtFilter}
-                placeholder="All Districts"
-                searchPlaceholder="Search Punjab district..."
-                options={DISTRICT_VALUES}
-                allOptionLabel="All Districts"
-                onChange={setDistrictFilter}
-              />
-            </div>
-
-            <select
-              aria-label="Filter by status"
-              value={statusFilter}
-              onChange={(e) =>
-                setStatusFilter(e.target.value as 'all' | RegistrationStatus)
-              }
-              className="min-h-[46px] px-3.5 py-2 text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
-            >
-              <option value="all">All Statuses</option>
-              <option value="new">New</option>
-              <option value="reviewed">Reviewed</option>
-              <option value="approved">Published</option>
-              <option value="archived">Archived</option>
-            </select>
-          </div>
-        </div>
-
         {dataError && (
           <div className="rounded-xl bg-red-50 border border-red-700/20 px-4 py-3 text-sm text-red-800">
             {dataError}
           </div>
         )}
 
-        {loadingData ? (
-          <div className="bg-white border border-[#0A2E22]/12 rounded-2xl p-12 text-center">
-            <Loader2 className="w-7 h-7 animate-spin text-[#0A2E22] mx-auto" />
-            <p className="mt-3 text-sm text-[#10241C]/70">
-              Loading submitted bride &amp; groom dossiers...
-            </p>
+        {/* TAB 1: OVERVIEW, ALL 12 KPI STATS, CHARTS & REPORTS */}
+        {activeTab === 'overview' && (
+          <div className="space-y-6">
+            {/* Group A: Traffic & Contact Engagement (5 Metrics) */}
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#0A2E22]/75">
+                  Website Visitors &amp; Contact Clicks (PKT: {metrics.todayKey})
+                </h2>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+                <div className="bg-white border border-[#0A2E22]/12 rounded-2xl p-4 sm:p-5">
+                  <div className="flex items-center justify-between text-xs text-[#10241C]/65 font-medium">
+                    <span>Total Website Visitors</span>
+                    <Eye className="w-4 h-4 text-[#0A2E22]/60 shrink-0" />
+                  </div>
+                  <div className="font-display text-3xl font-semibold text-[#0A2E22] mt-1.5 tabular-nums">
+                    {metrics.totalVisitors.toLocaleString()}
+                  </div>
+                  <div className="text-[11px] text-[#10241C]/55 mt-1">
+                    All recorded sessions
+                  </div>
+                </div>
+
+                <div className="bg-white border border-[#0A2E22]/12 rounded-2xl p-4 sm:p-5">
+                  <div className="flex items-center justify-between text-xs text-[#10241C]/65 font-medium">
+                    <span>Today Visitors</span>
+                    <TrendingUp className="w-4 h-4 text-[#B88B28] shrink-0" />
+                  </div>
+                  <div className="font-display text-3xl font-semibold text-[#0A2E22] mt-1.5 tabular-nums">
+                    {metrics.todayVisitors.toLocaleString()}
+                  </div>
+                  <div className="text-[11px] text-[#10241C]/55 mt-1 tabular-nums">
+                    {metrics.todayKey}
+                  </div>
+                </div>
+
+                <div className="bg-white border border-[#0A2E22]/12 rounded-2xl p-4 sm:p-5">
+                  <div className="flex items-center justify-between text-xs text-[#10241C]/65 font-medium">
+                    <span>Monthly Visitors</span>
+                    <Calendar className="w-4 h-4 text-[#0A2E22]/60 shrink-0" />
+                  </div>
+                  <div className="font-display text-3xl font-semibold text-[#0A2E22] mt-1.5 tabular-nums">
+                    {metrics.monthlyVisitors.toLocaleString()}
+                  </div>
+                  <div className="text-[11px] text-[#10241C]/55 mt-1 tabular-nums">
+                    Month {metrics.currentMonthKey}
+                  </div>
+                </div>
+
+                <div className="bg-white border border-[#0A2E22]/12 rounded-2xl p-4 sm:p-5">
+                  <div className="flex items-center justify-between text-xs text-[#10241C]/65 font-medium">
+                    <span>WhatsApp Click Count</span>
+                    <MessageCircle className="w-4 h-4 text-[#B88B28] shrink-0" />
+                  </div>
+                  <div className="font-display text-3xl font-semibold text-[#8A6512] mt-1.5 tabular-nums">
+                    {metrics.totalWhatsappClicks.toLocaleString()}
+                  </div>
+                  <div className="text-[11px] text-[#10241C]/55 mt-1 tabular-nums">
+                    Today: {metrics.todayWhatsappClicks} clicks
+                  </div>
+                </div>
+
+                <div className="bg-white border border-[#0A2E22]/12 rounded-2xl p-4 sm:p-5 col-span-2 sm:col-span-1">
+                  <div className="flex items-center justify-between text-xs text-[#10241C]/65 font-medium">
+                    <span>Call Button Click Count</span>
+                    <PhoneCall className="w-4 h-4 text-[#7A1724] shrink-0" />
+                  </div>
+                  <div className="font-display text-3xl font-semibold text-[#7A1724] mt-1.5 tabular-nums">
+                    {metrics.totalCallClicks.toLocaleString()}
+                  </div>
+                  <div className="text-[11px] text-[#10241C]/55 mt-1 tabular-nums">
+                    Today: {metrics.todayCallClicks} clicks
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Group B: Registrations, Districts, Tehsils & Feedback (7 Metrics) */}
+            <div>
+              <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#0A2E22]/75 mb-3">
+                Registrations, Coverage &amp; Feedback Summary
+              </h2>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGenderFilter('all');
+                    setActiveTab('registrations');
+                  }}
+                  className="text-left bg-white border border-[#0A2E22]/12 hover:border-[#0A2E22]/35 rounded-2xl p-4 sm:p-5 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center justify-between text-xs text-[#10241C]/65 font-medium">
+                    <span>Total Registrations</span>
+                    <Users className="w-4 h-4 text-[#0A2E22]/60 shrink-0" />
+                  </div>
+                  <div className="font-display text-3xl font-semibold text-[#0A2E22] mt-1.5 tabular-nums">
+                    {metrics.totalRegistrations}
+                  </div>
+                  <div className="text-[11px] text-[#10241C]/55 mt-1 tabular-nums">
+                    {metrics.pendingReview} pending review
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGenderFilter('all');
+                    setActiveTab('registrations');
+                  }}
+                  className="text-left bg-white border border-[#0A2E22]/12 hover:border-[#0A2E22]/35 rounded-2xl p-4 sm:p-5 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center justify-between text-xs text-[#10241C]/65 font-medium">
+                    <span>New Registrations Today</span>
+                    <UserCheck className="w-4 h-4 text-[#B88B28] shrink-0" />
+                  </div>
+                  <div className="font-display text-3xl font-semibold text-[#8A6512] mt-1.5 tabular-nums">
+                    {metrics.newRegistrationsToday}
+                  </div>
+                  <div className="text-[11px] text-[#10241C]/55 mt-1">
+                    Submitted today (PKT)
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGenderFilter('bride');
+                    setActiveTab('registrations');
+                  }}
+                  className="text-left bg-white border border-[#0A2E22]/12 hover:border-[#7A1724]/35 rounded-2xl p-4 sm:p-5 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center justify-between text-xs text-[#10241C]/65 font-medium">
+                    <span>Bride Registrations</span>
+                    <span className="font-urdu text-xs text-[#7A1724]">
+                      دلہن
+                    </span>
+                  </div>
+                  <div className="font-display text-3xl font-semibold text-[#7A1724] mt-1.5 tabular-nums">
+                    {metrics.brides}
+                  </div>
+                  <div className="text-[11px] text-[#10241C]/55 mt-1">
+                    Tap to filter bride files
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGenderFilter('groom');
+                    setActiveTab('registrations');
+                  }}
+                  className="text-left bg-white border border-[#0A2E22]/12 hover:border-[#0A2E22]/35 rounded-2xl p-4 sm:p-5 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center justify-between text-xs text-[#10241C]/65 font-medium">
+                    <span>Groom Registrations</span>
+                    <span className="font-urdu text-xs text-[#0A2E22]">
+                      دولہا
+                    </span>
+                  </div>
+                  <div className="font-display text-3xl font-semibold text-[#0A2E22] mt-1.5 tabular-nums">
+                    {metrics.grooms}
+                  </div>
+                  <div className="text-[11px] text-[#10241C]/55 mt-1">
+                    Tap to filter groom files
+                  </div>
+                </button>
+
+                <div className="bg-white border border-[#0A2E22]/12 rounded-2xl p-4 sm:p-5">
+                  <div className="flex items-center justify-between text-xs text-[#10241C]/65 font-medium">
+                    <span>District-wise Registrations</span>
+                    <Building2 className="w-4 h-4 text-[#0A2E22]/60 shrink-0" />
+                  </div>
+                  <div className="font-display text-3xl font-semibold text-[#0A2E22] mt-1.5 tabular-nums">
+                    {metrics.distinctDistricts}
+                  </div>
+                  <div className="text-[11px] text-[#10241C]/55 mt-1 truncate tabular-nums">
+                    Top: {metrics.topDistrict} ({metrics.topDistrictCount})
+                  </div>
+                </div>
+
+                <div className="bg-white border border-[#0A2E22]/12 rounded-2xl p-4 sm:p-5">
+                  <div className="flex items-center justify-between text-xs text-[#10241C]/65 font-medium">
+                    <span>Tehsil-wise Registrations</span>
+                    <MapPin className="w-4 h-4 text-[#B88B28] shrink-0" />
+                  </div>
+                  <div className="font-display text-3xl font-semibold text-[#0A2E22] mt-1.5 tabular-nums">
+                    {metrics.distinctTehsils}
+                  </div>
+                  <div className="text-[11px] text-[#10241C]/55 mt-1">
+                    Active tehsils &amp; cities
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('feedback')}
+                  className="text-left bg-white border border-[#0A2E22]/12 hover:border-[#0A2E22]/35 rounded-2xl p-4 sm:p-5 transition-colors cursor-pointer col-span-2 sm:col-span-1 lg:col-span-2"
+                >
+                  <div className="flex items-center justify-between text-xs text-[#10241C]/65 font-medium">
+                    <span>Feedback Messages &amp; Inquiries</span>
+                    <MessageSquare className="w-4 h-4 text-[#7A1724] shrink-0" />
+                  </div>
+                  <div className="flex items-baseline gap-3 mt-1.5">
+                    <span className="font-display text-3xl font-semibold text-[#0A2E22] tabular-nums">
+                      {metrics.totalFeedbackMessages}
+                    </span>
+                    {metrics.newFeedbackCount > 0 && (
+                      <span className="text-xs font-semibold text-[#7A1724] tabular-nums">
+                        {metrics.newFeedbackCount} unread message
+                        {metrics.newFeedbackCount === 1 ? '' : 's'}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-[#10241C]/55 mt-1">
+                    Tap to read &amp; reply via WhatsApp or Call
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            {loadingData ? (
+              <div className="bg-white border border-[#0A2E22]/12 rounded-2xl p-12 text-center">
+                <Loader2 className="w-7 h-7 animate-spin text-[#0A2E22] mx-auto" />
+                <p className="mt-3 text-sm text-[#10241C]/70">
+                  Loading live analytics &amp; charts...
+                </p>
+              </div>
+            ) : (
+              <AdminChartsAndReports
+                submissions={submissions}
+                dailyStats={dailyStats}
+              />
+            )}
           </div>
-        ) : filteredSubmissions.length === 0 ? (
-          <div className="bg-white border border-[#0A2E22]/12 rounded-2xl p-10 text-center">
-            <h2 className="font-display text-2xl font-semibold text-[#0A2E22]">
-              No Submitted Profiles Found
-            </h2>
-            <p className="mt-2 text-sm text-[#10241C]/70 max-w-md mx-auto">
-              New candidate registrations submitted through the form will appear here in real time with their private guardian numbers.
-            </p>
+        )}
+
+        {/* TAB 2: REGISTRATIONS MASTER-DETAIL WORKSPACE */}
+        {activeTab === 'registrations' && (
+          <div className="space-y-5">
+            {/* Filters */}
+            <div className="bg-white border border-[#0A2E22]/15 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-2">
+                {(['all', 'bride', 'groom'] as const).map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => {
+                      setGenderFilter(g);
+                      setMobileDetailOpen(false);
+                    }}
+                    className={`min-h-[42px] px-4 text-xs sm:text-sm font-semibold rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
+                      genderFilter === g
+                        ? 'bg-[#0A2E22] text-white border-[#0A2E22]'
+                        : 'bg-[#FAF9F5] text-[#10241C] border-[#0A2E22]/15 hover:border-[#0A2E22]/35'
+                    }`}
+                  >
+                    {g === 'all'
+                      ? 'All Categories'
+                      : g === 'bride'
+                        ? 'Bride Profiles'
+                        : 'Groom Profiles'}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3 flex-1 lg:max-w-2xl">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-[#0A2E22]/45 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search name, tehsil, village/chak, caste, phone..."
+                    className="w-full min-h-[46px] pl-10 pr-3.5 py-2 text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
+                  />
+                </div>
+
+                <div className="sm:w-52">
+                  <SearchableDropdown
+                    id="admin-district-filter"
+                    label="District"
+                    value={districtFilter}
+                    placeholder="All Districts"
+                    searchPlaceholder="Search Punjab district..."
+                    options={DISTRICT_VALUES}
+                    allOptionLabel="All Districts"
+                    onChange={setDistrictFilter}
+                  />
+                </div>
+
+                <select
+                  aria-label="Filter by status"
+                  value={statusFilter}
+                  onChange={(e) =>
+                    setStatusFilter(e.target.value as 'all' | RegistrationStatus)
+                  }
+                  className="min-h-[46px] px-3.5 py-2 text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
+                >
+                  <option value="all">All Statuses</option>
+                  <option value="new">New</option>
+                  <option value="reviewed">Reviewed</option>
+                  <option value="approved">Published</option>
+                  <option value="archived">Archived</option>
+                </select>
+              </div>
+            </div>
+
+            {loadingData ? (
+              <div className="bg-white border border-[#0A2E22]/12 rounded-2xl p-12 text-center">
+                <Loader2 className="w-7 h-7 animate-spin text-[#0A2E22] mx-auto" />
+                <p className="mt-3 text-sm text-[#10241C]/70">
+                  Loading submitted bride &amp; groom dossiers...
+                </p>
+              </div>
+            ) : filteredSubmissions.length === 0 ? (
+              <div className="bg-white border border-[#0A2E22]/12 rounded-2xl p-10 text-center">
+                <h2 className="font-display text-2xl font-semibold text-[#0A2E22]">
+                  No Submitted Profiles Found
+                </h2>
+                <p className="mt-2 text-sm text-[#10241C]/70 max-w-md mx-auto">
+                  New candidate registrations submitted through the form will appear here in real time with their private guardian numbers.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                {/* List Column — hidden on mobile when detail drawer is open */}
+                <div
+                  className={`lg:col-span-5 space-y-3 ${
+                    mobileDetailOpen ? 'hidden lg:block' : 'block'
+                  }`}
+                >
+                  {filteredSubmissions.map((item) => {
+                    const isSelected = selectedSubmission?.id === item.id;
+                    const badge = STATUS_BADGE[item.status];
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedId(item.id);
+                          setMobileDetailOpen(true);
+                        }}
+                        className={`w-full text-left p-4 rounded-2xl border transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#0A2E22] text-[#FAF9F5] border-[#0A2E22] shadow-md'
+                            : 'bg-white text-[#10241C] border-[#0A2E22]/12 hover:border-[#0A2E22]/35'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`text-xs font-semibold tabular-nums ${
+                              isSelected ? 'text-[#E8C86E]' : 'text-[#7A1724]'
+                            }`}
+                          >
+                            {item.id} ·{' '}
+                            {item.gender === 'bride' ? 'Bride' : 'Groom'}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 text-[11px] font-semibold rounded-md border ${
+                              isSelected
+                                ? 'bg-white/10 text-[#FAF9F5] border-white/20'
+                                : badge.className
+                            }`}
+                          >
+                            {badge.label}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 mt-1.5">
+                          <div className="font-display text-xl font-semibold">
+                            {item.displayName}
+                          </div>
+                          {item.photoDataUrl && (
+                            <span
+                              title="Private candidate photo attached"
+                              className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md shrink-0 ${
+                                isSelected
+                                  ? 'bg-white/15 text-[#E8C86E]'
+                                  : 'bg-[#0A2E22]/8 text-[#0A2E22]'
+                              }`}
+                            >
+                              <Camera className="w-3 h-3" />
+                              Photo
+                            </span>
+                          )}
+                        </div>
+                        <div
+                          className={`text-xs mt-1 ${
+                            isSelected ? 'text-[#FAF9F5]/80' : 'text-[#10241C]/70'
+                          }`}
+                        >
+                          {item.age} yrs · {item.tehsil}, {item.district} (
+                          {item.village}) · {item.occupation}
+                        </div>
+                        <div
+                          className={`mt-2 pt-2 border-t text-xs flex items-center justify-between gap-2 tabular-nums ${
+                            isSelected
+                              ? 'border-white/15 text-[#E8C86E]'
+                              : 'border-[#0A2E22]/10 text-[#0A2E22]'
+                          }`}
+                        >
+                          <span className="truncate">
+                            Phone: {item.guardianPhone} · WA: {item.whatsappNumber}
+                          </span>
+                          <span className="opacity-75 shrink-0">
+                            {new Date(item.createdAtMs).toLocaleDateString()}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Detail Inspector Column */}
+                {selectedSubmission && (
+                  <div
+                    className={`lg:col-span-7 bg-white border border-[#0A2E22]/15 rounded-2xl overflow-hidden shadow-sm ${
+                      mobileDetailOpen ? 'block' : 'hidden lg:block'
+                    }`}
+                  >
+                    <div className="lg:hidden bg-[#0A2E22] px-4 py-3 flex items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={() => setMobileDetailOpen(false)}
+                        className="min-h-[40px] inline-flex items-center gap-2 text-xs font-semibold text-[#E8C86E] cursor-pointer"
+                      >
+                        <ArrowLeft className="w-4 h-4" />
+                        Back to Registrations List
+                      </button>
+                      <span className="text-xs text-[#FAF9F5]/80 tabular-nums">
+                        {selectedSubmission.id}
+                      </span>
+                    </div>
+
+                    <div className="bg-[#FAF9F5] border-b border-[#0A2E22]/10 px-5 sm:px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <div className="text-xs font-semibold text-[#7A1724] tabular-nums">
+                          Registration ID {selectedSubmission.id} ·{' '}
+                          {selectedSubmission.gender === 'bride'
+                            ? 'Bride Profile (دلہن)'
+                            : 'Groom Profile (دولہا)'}
+                        </div>
+                        <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#0A2E22] mt-0.5">
+                          {selectedSubmission.displayName}
+                        </h2>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#10241C]/65 tabular-nums">
+                          <span>
+                            Submitted{' '}
+                            {new Date(
+                              selectedSubmission.createdAtMs
+                            ).toLocaleString()}
+                          </span>
+                          <span>·</span>
+                          <span>
+                            Email:{' '}
+                            <strong className="text-[#0A2E22]">
+                              {selectedSubmission.emailNotificationStatus}
+                            </strong>
+                          </span>
+                          <span>·</span>
+                          <span>
+                            WhatsApp:{' '}
+                            <strong className="text-[#0A2E22]">
+                              {selectedSubmission.whatsappNotificationStatus ||
+                                'pending_config'}
+                            </strong>
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <select
+                          aria-label="Update profile status"
+                          disabled={busyActionId === selectedSubmission.id}
+                          value={selectedSubmission.status}
+                          onChange={(e) =>
+                            handleStatusChange(
+                              selectedSubmission,
+                              e.target.value as RegistrationStatus
+                            )
+                          }
+                          className="w-full sm:w-auto min-h-[44px] px-3 text-xs sm:text-sm font-semibold bg-white border border-[#0A2E22]/20 rounded-xl focus:outline-none focus:border-[#0A2E22]"
+                        >
+                          <option value="new">New Submission</option>
+                          <option value="reviewed">Reviewed</option>
+                          <option value="approved">Published to Directory</option>
+                          <option value="archived">Archived</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="p-5 sm:p-6 space-y-6">
+                      {/* Confidential Applicant Contact Box & Private Photo */}
+                      <div className="rounded-xl bg-[#0A2E22] text-[#FAF9F5] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="flex items-start gap-4">
+                          {selectedSubmission.photoDataUrl &&
+                            /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(
+                              selectedSubmission.photoDataUrl
+                            ) && (
+                              <img
+                                src={selectedSubmission.photoDataUrl}
+                                alt={`${selectedSubmission.displayName} private verification photo`}
+                                className="w-20 h-20 rounded-xl object-cover border-2 border-[#E8C86E]/60 bg-white shrink-0"
+                              />
+                            )}
+                          <div className="space-y-1">
+                            <div className="text-[11px] uppercase tracking-wider text-[#E8C86E] font-semibold">
+                              Confidential Contact Details
+                            </div>
+                            <div className="text-sm sm:text-base font-semibold tabular-nums">
+                              Phone: {selectedSubmission.guardianPhone}
+                            </div>
+                            <div className="text-sm sm:text-base font-semibold text-[#E8C86E] tabular-nums">
+                              WhatsApp: {selectedSubmission.whatsappNumber}
+                            </div>
+                            {selectedSubmission.guardianEmail && (
+                              <div className="text-xs text-[#FAF9F5]/80 break-all">
+                                Email: {selectedSubmission.guardianEmail}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <a
+                            href={`https://wa.me/${toWhatsAppDigits(
+                              selectedSubmission.whatsappNumber ||
+                                selectedSubmission.guardianPhone
+                            )}?text=${encodeURIComponent(
+                              `Assalam-o-Alaikum, this is Sufi Marriage Bureau regarding your registered profile ${selectedSubmission.id} (${selectedSubmission.displayName}).`
+                            )}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="min-h-[44px] inline-flex items-center gap-1.5 px-4 text-xs sm:text-sm font-semibold bg-[#E8C86E] text-[#071D15] hover:bg-[#D8B45A] rounded-xl transition-colors"
+                          >
+                            <MessageCircle className="w-4 h-4" />
+                            WhatsApp
+                          </a>
+                          <a
+                            href={`tel:${selectedSubmission.guardianPhone.replace(/\s+/g, '')}`}
+                            className="min-h-[44px] inline-flex items-center gap-1.5 px-4 text-xs sm:text-sm font-semibold border border-white/25 text-white hover:bg-white/10 rounded-xl transition-colors"
+                          >
+                            <Phone className="w-4 h-4" />
+                            Call
+                          </a>
+                          {selectedSubmission.guardianEmail && (
+                            <a
+                              href={`mailto:${selectedSubmission.guardianEmail}?subject=${encodeURIComponent(
+                                `Sufi Marriage Bureau — Profile ${selectedSubmission.id}`
+                              )}`}
+                              className="min-h-[44px] inline-flex items-center gap-1.5 px-4 text-xs sm:text-sm font-semibold border border-white/25 text-white hover:bg-white/10 rounded-xl transition-colors"
+                            >
+                              <Mail className="w-4 h-4" />
+                              Email
+                            </a>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Structured Bio Grid */}
+                      <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
+                        <div>
+                          <dt className="text-xs text-[#10241C]/55">
+                            Age &amp; Height
+                          </dt>
+                          <dd className="font-medium text-[#0A2E22] tabular-nums">
+                            {selectedSubmission.age} years ·{' '}
+                            {selectedSubmission.height}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-[#10241C]/55">
+                            Marital Status
+                          </dt>
+                          <dd className="font-medium text-[#0A2E22]">
+                            {selectedSubmission.maritalStatus}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-[#10241C]/55">
+                            Caste &amp; Sect
+                          </dt>
+                          <dd className="font-medium text-[#0A2E22]">
+                            {selectedSubmission.caste} ({selectedSubmission.sect})
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-[#10241C]/55">
+                            Education
+                          </dt>
+                          <dd className="font-medium text-[#0A2E22]">
+                            {EDUCATION_LABELS[selectedSubmission.education] ||
+                              selectedSubmission.education}
+                            {selectedSubmission.educationDetails
+                              ? ` (${selectedSubmission.educationDetails})`
+                              : ''}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-[#10241C]/55">
+                            Occupation
+                          </dt>
+                          <dd className="font-medium text-[#0A2E22]">
+                            {selectedSubmission.occupation}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-[#10241C]/55">
+                            Monthly Income
+                          </dt>
+                          <dd className="font-medium text-[#0A2E22]">
+                            {selectedSubmission.monthlyIncome}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-[#10241C]/55">
+                            District &amp; Tehsil / City
+                          </dt>
+                          <dd className="font-medium text-[#0A2E22]">
+                            {selectedSubmission.district} —{' '}
+                            {selectedSubmission.tehsil}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-[#10241C]/55">
+                            Village / Chak Name
+                          </dt>
+                          <dd className="font-medium text-[#0A2E22]">
+                            {selectedSubmission.village}
+                          </dd>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <dt className="text-xs text-[#10241C]/55">
+                            Family Details
+                          </dt>
+                          <dd className="mt-1 p-3 rounded-xl bg-[#FAF9F5] border border-[#0A2E22]/10 text-[#10241C]/85 leading-relaxed">
+                            {selectedSubmission.familyDetails}
+                          </dd>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <dt className="text-xs text-[#10241C]/55">
+                            Partner &amp; Family Expectations
+                          </dt>
+                          <dd className="mt-1 p-3 rounded-xl bg-[#FAF9F5] border border-[#0A2E22]/10 text-[#10241C]/85 leading-relaxed">
+                            {selectedSubmission.partnerPreference}
+                          </dd>
+                        </div>
+                      </dl>
+
+                      {/* Admin Notes */}
+                      <div className="pt-4 border-t border-[#0A2E22]/10 space-y-2">
+                        <label
+                          htmlFor="admin-notes"
+                          className="block text-xs font-semibold text-[#0A2E22]"
+                        >
+                          Internal Matchmaker Notes (Private)
+                        </label>
+                        <textarea
+                          id="admin-notes"
+                          rows={2}
+                          value={notesDraft}
+                          onChange={(e) => setNotesDraft(e.target.value)}
+                          placeholder="Add verification call remarks, proposed matches, or follow-up dates..."
+                          className="w-full px-3.5 py-2.5 text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
+                        />
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={busyActionId === selectedSubmission.id}
+                              onClick={() => handleSaveNotes(selectedSubmission)}
+                              className="min-h-[44px] px-4 text-xs sm:text-sm font-semibold text-[#0A2E22] border border-[#0A2E22]/25 hover:bg-[#0A2E22]/5 rounded-xl transition-colors cursor-pointer"
+                            >
+                              Save Notes
+                            </button>
+
+                            {selectedSubmission.status === 'approved' ? (
+                              <button
+                                type="button"
+                                disabled={busyActionId === selectedSubmission.id}
+                                onClick={() =>
+                                  handleStatusChange(
+                                    selectedSubmission,
+                                    'reviewed'
+                                  )
+                                }
+                                className="min-h-[44px] inline-flex items-center gap-1.5 px-4 text-xs sm:text-sm font-semibold text-[#7A1724] border border-[#7A1724]/30 hover:bg-[#7A1724]/5 rounded-xl transition-colors cursor-pointer"
+                              >
+                                <Globe className="w-4 h-4" />
+                                Unpublish from Directory
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={busyActionId === selectedSubmission.id}
+                                onClick={() =>
+                                  handleStatusChange(
+                                    selectedSubmission,
+                                    'approved'
+                                  )
+                                }
+                                className="min-h-[44px] inline-flex items-center gap-1.5 px-4 text-xs sm:text-sm font-semibold text-white bg-[#0A2E22] hover:bg-[#134635] rounded-xl transition-colors cursor-pointer"
+                              >
+                                <Globe className="w-4 h-4 text-[#E8C86E]" />
+                                Approve &amp; Publish to Directory
+                              </button>
+                            )}
+                          </div>
+
+                          {confirmDeleteId === selectedSubmission.id ? (
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={busyActionId === selectedSubmission.id}
+                                onClick={() =>
+                                  handleDelete(selectedSubmission.id)
+                                }
+                                className="min-h-[42px] px-3.5 text-xs font-semibold text-white bg-red-700 hover:bg-red-800 rounded-xl cursor-pointer"
+                              >
+                                Confirm Delete
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="min-h-[42px] px-3 text-xs font-medium text-[#10241C]/70 hover:text-[#0A2E22] cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setConfirmDeleteId(selectedSubmission.id)
+                              }
+                              className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 text-xs font-medium text-red-700 hover:bg-red-50 rounded-xl transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              Delete
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* List Column */}
-            <div className="lg:col-span-5 space-y-3">
-              {filteredSubmissions.map((item) => {
-                const isSelected = selectedSubmission?.id === item.id;
-                const badge = STATUS_BADGE[item.status];
-                return (
+        )}
+
+        {/* TAB 3: FEEDBACK MESSAGES & CONTACT INBOX */}
+        {activeTab === 'feedback' && (
+          <div className="space-y-5">
+            <div className="bg-white border border-[#0A2E22]/15 rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-2">
+                {(
+                  [
+                    {id: 'all', label: `All (${feedbackMessages.length})`},
+                    {id: 'new', label: `New (${metrics.newFeedbackCount})`},
+                    {
+                      id: 'reviewed',
+                      label: `Reviewed (${feedbackMessages.length - metrics.newFeedbackCount})`,
+                    },
+                  ] as const
+                ).map((item) => (
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => setSelectedId(item.id)}
-                    className={`w-full text-left p-4 rounded-2xl border transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-[#0A2E22] text-[#FAF9F5] border-[#0A2E22] shadow-md'
-                        : 'bg-white text-[#10241C] border-[#0A2E22]/12 hover:border-[#0A2E22]/35'
+                    onClick={() => setFeedbackStatusFilter(item.id)}
+                    className={`min-h-[42px] px-4 text-xs sm:text-sm font-semibold rounded-xl border transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
+                      feedbackStatusFilter === item.id
+                        ? 'bg-[#0A2E22] text-white border-[#0A2E22]'
+                        : 'bg-[#FAF9F5] text-[#10241C] border-[#0A2E22]/15 hover:border-[#0A2E22]/35'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`text-xs font-semibold tabular-nums ${
-                          isSelected ? 'text-[#E8C86E]' : 'text-[#7A1724]'
-                        }`}
-                      >
-                        {item.id} ·{' '}
-                        {item.gender === 'bride' ? 'Bride' : 'Groom'}
-                      </span>
-                      <span
-                        className={`px-2.5 py-0.5 text-[11px] font-semibold rounded-full border ${
-                          isSelected
-                            ? 'bg-white/10 text-[#FAF9F5] border-white/20'
-                            : badge.className
-                        }`}
-                      >
-                        {badge.label}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 mt-1.5">
-                      <div className="font-display text-xl font-semibold">
-                        {item.displayName}
-                      </div>
-                      {item.photoDataUrl && (
-                        <span
-                          title="Private candidate photo attached"
-                          className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md shrink-0 ${
-                            isSelected
-                              ? 'bg-white/15 text-[#E8C86E]'
-                              : 'bg-[#0A2E22]/8 text-[#0A2E22]'
-                          }`}
-                        >
-                          <Camera className="w-3 h-3" />
-                          Photo
-                        </span>
-                      )}
-                    </div>
-                    <div
-                      className={`text-xs mt-1 ${
-                        isSelected ? 'text-[#FAF9F5]/80' : 'text-[#10241C]/70'
-                      }`}
-                    >
-                      {item.age} yrs · {item.tehsil}, {item.district} (
-                      {item.village}) · {item.occupation}
-                    </div>
-                    <div
-                      className={`mt-2 pt-2 border-t text-xs flex items-center justify-between gap-2 tabular-nums ${
-                        isSelected
-                          ? 'border-white/15 text-[#E8C86E]'
-                          : 'border-[#0A2E22]/10 text-[#0A2E22]'
-                      }`}
-                    >
-                      <span className="truncate">
-                        Phone: {item.guardianPhone} · WA: {item.whatsappNumber}
-                      </span>
-                      <span className="opacity-75 shrink-0">
-                        {new Date(item.createdAtMs).toLocaleDateString()}
-                      </span>
-                    </div>
+                    {item.label}
                   </button>
-                );
-              })}
+                ))}
+              </div>
+
+              <div className="relative w-full md:w-80">
+                <Search className="w-4 h-4 text-[#0A2E22]/45 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={feedbackSearch}
+                  onChange={(e) => setFeedbackSearch(e.target.value)}
+                  placeholder="Search sender name, phone, city..."
+                  className="w-full min-h-[46px] pl-10 pr-3.5 py-2 text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
+                />
+              </div>
             </div>
 
-            {/* Detail Inspector Column */}
-            {selectedSubmission && (
-              <div className="lg:col-span-7 bg-white border border-[#0A2E22]/15 rounded-2xl overflow-hidden shadow-sm">
-                <div className="bg-[#FAF9F5] border-b border-[#0A2E22]/10 px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <div className="text-xs font-semibold text-[#7A1724] tabular-nums">
-                      Registration ID {selectedSubmission.id} ·{' '}
-                      {selectedSubmission.gender === 'bride'
-                        ? 'Bride Profile (دلہن)'
-                        : 'Groom Profile (دولہا)'}
-                    </div>
-                    <h2 className="font-display text-3xl font-semibold text-[#0A2E22] mt-0.5">
-                      {selectedSubmission.displayName}
-                    </h2>
-                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#10241C]/65 tabular-nums">
-                      <span>
-                        Submitted{' '}
-                        {new Date(selectedSubmission.createdAtMs).toLocaleString()}
-                      </span>
-                      <span>·</span>
-                      <span>
-                        Email:{' '}
-                        <strong className="text-[#0A2E22]">
-                          {selectedSubmission.emailNotificationStatus}
-                        </strong>
-                      </span>
-                      <span>·</span>
-                      <span>
-                        WhatsApp:{' '}
-                        <strong className="text-[#0A2E22]">
-                          {selectedSubmission.whatsappNotificationStatus ||
-                            'pending_config'}
-                        </strong>
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <select
-                      aria-label="Update profile status"
-                      disabled={busyActionId === selectedSubmission.id}
-                      value={selectedSubmission.status}
-                      onChange={(e) =>
-                        handleStatusChange(
-                          selectedSubmission,
-                          e.target.value as RegistrationStatus
-                        )
-                      }
-                      className="min-h-[42px] px-3 text-xs sm:text-sm font-semibold bg-white border border-[#0A2E22]/20 rounded-xl focus:outline-none focus:border-[#0A2E22]"
+            {filteredFeedback.length === 0 ? (
+              <div className="bg-white border border-[#0A2E22]/12 rounded-2xl p-10 text-center">
+                <MessageSquare className="w-9 h-9 text-[#0A2E22]/35 mx-auto" />
+                <h2 className="font-display text-2xl font-semibold text-[#0A2E22] mt-3">
+                  No Feedback Messages Found
+                </h2>
+                <p className="mt-2 text-sm text-[#10241C]/70 max-w-md mx-auto">
+                  Inquiries and feedback sent via the Contact Us page will appear here immediately.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+                {filteredFeedback.map((msg) => {
+                  const isNew = msg.status === 'new';
+                  return (
+                    <article
+                      key={msg.id}
+                      className="bg-white border border-[#0A2E22]/15 rounded-2xl p-5 flex flex-col justify-between gap-4 shadow-sm"
                     >
-                      <option value="new">New Submission</option>
-                      <option value="reviewed">Reviewed</option>
-                      <option value="approved">Published to Directory</option>
-                      <option value="archived">Archived</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="p-6 space-y-6">
-                  {/* Confidential Applicant Contact Box & Private Photo */}
-                  <div className="rounded-xl bg-[#0A2E22] text-[#FAF9F5] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="flex items-start gap-4">
-                      {selectedSubmission.photoDataUrl &&
-                        /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(
-                          selectedSubmission.photoDataUrl
-                        ) && (
-                          <img
-                            src={selectedSubmission.photoDataUrl}
-                            alt={`${selectedSubmission.displayName} private verification photo`}
-                            className="w-20 h-20 rounded-xl object-cover border-2 border-[#E8C86E]/60 bg-white shrink-0"
-                          />
-                        )}
-                      <div className="space-y-1">
-                        <div className="text-[11px] uppercase tracking-wider text-[#E8C86E] font-semibold">
-                          Confidential Contact Details
-                        </div>
-                        <div className="text-sm sm:text-base font-semibold tabular-nums">
-                          Phone: {selectedSubmission.guardianPhone}
-                        </div>
-                        <div className="text-sm sm:text-base font-semibold text-[#E8C86E] tabular-nums">
-                          WhatsApp: {selectedSubmission.whatsappNumber}
-                        </div>
-                        {selectedSubmission.guardianEmail && (
-                          <div className="text-xs text-[#FAF9F5]/80">
-                            Email: {selectedSubmission.guardianEmail}
+                      <div className="space-y-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <div className="text-[11px] font-semibold text-[#10241C]/55 tabular-nums">
+                              {msg.id} ·{' '}
+                              {new Date(msg.createdAtMs).toLocaleString()}
+                            </div>
+                            <h3 className="font-display text-2xl font-semibold text-[#0A2E22] mt-0.5">
+                              {msg.name}
+                            </h3>
+                            <p className="text-xs text-[#10241C]/70 mt-0.5 tabular-nums">
+                              {msg.phone} · {msg.tehsil}, {msg.district}
+                            </p>
                           </div>
-                        )}
+
+                          <span
+                            className={`px-2.5 py-1 text-[11px] font-semibold rounded-md border shrink-0 ${
+                              isNew
+                                ? 'bg-[#7A1724]/10 text-[#7A1724] border-[#7A1724]/25'
+                                : 'bg-[#0A2E22]/10 text-[#0A2E22] border-[#0A2E22]/25'
+                            }`}
+                          >
+                            {isNew ? 'New' : 'Reviewed'}
+                          </span>
+                        </div>
+
+                        <div className="p-3.5 rounded-xl bg-[#FAF9F5] border border-[#0A2E22]/10 text-sm text-[#10241C]/85 leading-relaxed">
+                          {msg.message}
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                      <a
-                        href={`https://wa.me/${toWhatsAppDigits(
-                          selectedSubmission.whatsappNumber ||
-                            selectedSubmission.guardianPhone
-                        )}?text=${encodeURIComponent(
-                          `Assalam-o-Alaikum, this is Sufi Marriage Bureau regarding your registered profile ${selectedSubmission.id} (${selectedSubmission.displayName}).`
-                        )}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="min-h-[42px] inline-flex items-center gap-1.5 px-4 text-xs sm:text-sm font-semibold bg-[#E8C86E] text-[#071D15] hover:bg-[#D8B45A] rounded-xl transition-colors"
-                      >
-                        <MessageCircle className="w-4 h-4" />
-                        WhatsApp
-                      </a>
-                      <a
-                        href={`tel:${selectedSubmission.guardianPhone.replace(/\s+/g, '')}`}
-                        className="min-h-[42px] inline-flex items-center gap-1.5 px-4 text-xs sm:text-sm font-semibold border border-white/25 text-white hover:bg-white/10 rounded-xl transition-colors"
-                      >
-                        <Phone className="w-4 h-4" />
-                        Call
-                      </a>
-                      {selectedSubmission.guardianEmail && (
-                        <a
-                          href={`mailto:${selectedSubmission.guardianEmail}?subject=${encodeURIComponent(
-                            `Sufi Marriage Bureau — Profile ${selectedSubmission.id}`
-                          )}`}
-                          className="min-h-[42px] inline-flex items-center gap-1.5 px-4 text-xs sm:text-sm font-semibold border border-white/25 text-white hover:bg-white/10 rounded-xl transition-colors"
-                        >
-                          <Mail className="w-4 h-4" />
-                          Email
-                        </a>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Structured Bio Grid */}
-                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
-                    <div>
-                      <dt className="text-xs text-[#10241C]/55">
-                        Age &amp; Height
-                      </dt>
-                      <dd className="font-medium text-[#0A2E22] tabular-nums">
-                        {selectedSubmission.age} years ·{' '}
-                        {selectedSubmission.height}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-[#10241C]/55">
-                        Marital Status
-                      </dt>
-                      <dd className="font-medium text-[#0A2E22]">
-                        {selectedSubmission.maritalStatus}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-[#10241C]/55">
-                        Caste &amp; Sect
-                      </dt>
-                      <dd className="font-medium text-[#0A2E22]">
-                        {selectedSubmission.caste} ({selectedSubmission.sect})
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-[#10241C]/55">Education</dt>
-                      <dd className="font-medium text-[#0A2E22]">
-                        {EDUCATION_LABELS[selectedSubmission.education] ||
-                          selectedSubmission.education}
-                        {selectedSubmission.educationDetails
-                          ? ` (${selectedSubmission.educationDetails})`
-                          : ''}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-[#10241C]/55">Occupation</dt>
-                      <dd className="font-medium text-[#0A2E22]">
-                        {selectedSubmission.occupation}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-[#10241C]/55">
-                        Monthly Income
-                      </dt>
-                      <dd className="font-medium text-[#0A2E22]">
-                        {selectedSubmission.monthlyIncome}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-[#10241C]/55">
-                        District &amp; Tehsil / City
-                      </dt>
-                      <dd className="font-medium text-[#0A2E22]">
-                        {selectedSubmission.district} —{' '}
-                        {selectedSubmission.tehsil}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-[#10241C]/55">
-                        Village / Chak Name
-                      </dt>
-                      <dd className="font-medium text-[#0A2E22]">
-                        {selectedSubmission.village}
-                      </dd>
-                    </div>
-                    <div className="sm:col-span-2">
-                      <dt className="text-xs text-[#10241C]/55">
-                        Family Details
-                      </dt>
-                      <dd className="mt-1 p-3 rounded-xl bg-[#FAF9F5] border border-[#0A2E22]/10 text-[#10241C]/85 leading-relaxed">
-                        {selectedSubmission.familyDetails}
-                      </dd>
-                    </div>
-                    <div className="sm:col-span-2">
-                      <dt className="text-xs text-[#10241C]/55">
-                        Partner &amp; Family Expectations
-                      </dt>
-                      <dd className="mt-1 p-3 rounded-xl bg-[#FAF9F5] border border-[#0A2E22]/10 text-[#10241C]/85 leading-relaxed">
-                        {selectedSubmission.partnerPreference}
-                      </dd>
-                    </div>
-                  </dl>
-
-                  {/* Admin Notes */}
-                  <div className="pt-4 border-t border-[#0A2E22]/10 space-y-2">
-                    <label
-                      htmlFor="admin-notes"
-                      className="block text-xs font-semibold text-[#0A2E22]"
-                    >
-                      Internal Matchmaker Notes (Private)
-                    </label>
-                    <textarea
-                      id="admin-notes"
-                      rows={2}
-                      value={notesDraft}
-                      onChange={(e) => setNotesDraft(e.target.value)}
-                      placeholder="Add verification call remarks, proposed matches, or follow-up dates..."
-                      className="w-full px-3.5 py-2.5 text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
-                    />
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={busyActionId === selectedSubmission.id}
-                          onClick={() => handleSaveNotes(selectedSubmission)}
-                          className="min-h-[42px] px-4 text-xs sm:text-sm font-semibold text-[#0A2E22] border border-[#0A2E22]/25 hover:bg-[#0A2E22]/5 rounded-xl transition-colors cursor-pointer"
-                        >
-                          Save Notes
-                        </button>
-
-                        {selectedSubmission.status === 'approved' ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#0A2E22]/10">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <a
+                            href={`https://wa.me/${toWhatsAppDigits(
+                              msg.phone
+                            )}?text=${encodeURIComponent(
+                              `Assalam-o-Alaikum ${msg.name}, thank you for contacting Sufi Marriage Bureau.`
+                            )}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 text-xs font-semibold bg-[#0A2E22] text-white hover:bg-[#134635] rounded-xl transition-colors"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5 text-[#E8C86E]" />
+                            WhatsApp
+                          </a>
+                          <a
+                            href={`tel:${msg.phone.replace(/\s+/g, '')}`}
+                            className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 text-xs font-semibold border border-[#0A2E22]/20 text-[#0A2E22] hover:bg-[#0A2E22]/5 rounded-xl transition-colors"
+                          >
+                            <Phone className="w-3.5 h-3.5" />
+                            Call
+                          </a>
                           <button
                             type="button"
-                            disabled={busyActionId === selectedSubmission.id}
-                            onClick={() =>
-                              handleStatusChange(selectedSubmission, 'reviewed')
-                            }
-                            className="min-h-[42px] inline-flex items-center gap-1.5 px-4 text-xs sm:text-sm font-semibold text-[#7A1724] border border-[#7A1724]/30 hover:bg-[#7A1724]/5 rounded-xl transition-colors cursor-pointer"
+                            disabled={busyActionId === msg.id}
+                            onClick={() => handleFeedbackStatusToggle(msg)}
+                            className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 text-xs font-semibold border border-[#D8B45A]/60 bg-[#FAF9F5] text-[#0A2E22] hover:bg-[#D8B45A]/15 rounded-xl transition-colors cursor-pointer"
                           >
-                            <Globe className="w-4 h-4" />
-                            Unpublish from Directory
+                            <CheckCircle2 className="w-3.5 h-3.5 text-[#B88B28]" />
+                            {isNew ? 'Mark Reviewed' : 'Mark New'}
                           </button>
+                        </div>
+
+                        {confirmDeleteFeedbackId === msg.id ? (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={busyActionId === msg.id}
+                              onClick={() => handleDeleteFeedback(msg.id)}
+                              className="min-h-[40px] px-3 text-xs font-semibold text-white bg-red-700 hover:bg-red-800 rounded-xl cursor-pointer"
+                            >
+                              Confirm
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteFeedbackId(null)}
+                              className="min-h-[40px] px-2.5 text-xs text-[#10241C]/70 hover:text-[#0A2E22] cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
                         ) : (
                           <button
                             type="button"
-                            disabled={busyActionId === selectedSubmission.id}
-                            onClick={() =>
-                              handleStatusChange(selectedSubmission, 'approved')
-                            }
-                            className="min-h-[42px] inline-flex items-center gap-1.5 px-4 text-xs sm:text-sm font-semibold text-white bg-[#0A2E22] hover:bg-[#134635] rounded-xl transition-colors cursor-pointer"
+                            onClick={() => setConfirmDeleteFeedbackId(msg.id)}
+                            className="min-h-[40px] inline-flex items-center gap-1 px-3 text-xs font-medium text-red-700 hover:bg-red-50 rounded-xl transition-colors cursor-pointer"
                           >
-                            <Globe className="w-4 h-4 text-[#E8C86E]" />
-                            Approve &amp; Publish to Directory
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Delete
                           </button>
                         )}
                       </div>
-
-                      {confirmDeleteId === selectedSubmission.id ? (
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            disabled={busyActionId === selectedSubmission.id}
-                            onClick={() => handleDelete(selectedSubmission.id)}
-                            className="min-h-[40px] px-3.5 text-xs font-semibold text-white bg-red-700 hover:bg-red-800 rounded-xl cursor-pointer"
-                          >
-                            Confirm Delete
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(null)}
-                            className="min-h-[40px] px-3 text-xs font-medium text-[#10241C]/70 hover:text-[#0A2E22] cursor-pointer"
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setConfirmDeleteId(selectedSubmission.id)
-                          }
-                          className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 text-xs font-medium text-red-700 hover:bg-red-50 rounded-xl transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          Delete
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
+                    </article>
+                  );
+                })}
               </div>
             )}
           </div>

@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {CheckCircle2, MessageCircle} from 'lucide-react';
+import {CheckCircle2, Loader2, MessageCircle} from 'lucide-react';
 import {
   BUREAU_CONTACTS,
   DISTRICT_DEFAULT_TEHSIL,
@@ -9,6 +9,7 @@ import {
 } from '../data/profiles';
 import {DistrictName} from '../types/marriage';
 import {SearchableDropdown} from './LocationSelector';
+import {submitFeedbackMessage} from '../services/analyticsService';
 
 export function ContactFormCard({idPrefix = 'contact'}: {idPrefix?: string}) {
   const [name, setName] = useState('');
@@ -17,12 +18,15 @@ export function ContactFormCard({idPrefix = 'contact'}: {idPrefix?: string}) {
   const [tehsil, setTehsil] = useState<string>('Khurrianwala');
   const [message, setMessage] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
 
   const availableTehsils = getTehsilsForDistrict(district);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     const nextErrors: Record<string, string> = {};
     if (!name.trim()) nextErrors.name = 'Please enter your name.';
     const cleanPhone = phone.replace(/[\s-]/g, '');
@@ -32,8 +36,26 @@ export function ContactFormCard({idPrefix = 'contact'}: {idPrefix?: string}) {
     }
     if (!message.trim()) nextErrors.message = 'Please enter your message.';
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length === 0) {
+    setSubmitError(null);
+    if (Object.keys(nextErrors).length > 0) return;
+
+    setSubmitting(true);
+    try {
+      await submitFeedbackMessage({
+        name: name.trim(),
+        phone: phone.trim(),
+        district,
+        tehsil: tehsil || DISTRICT_DEFAULT_TEHSIL[district] || district,
+        message: message.trim(),
+      });
       setSubmitted(true);
+    } catch (err) {
+      console.error('Feedback message save error:', err);
+      setSubmitError(
+        'Could not send message right now. Please try again or contact us on WhatsApp below.'
+      );
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -44,10 +66,10 @@ export function ContactFormCard({idPrefix = 'contact'}: {idPrefix?: string}) {
       <div className="bg-white border border-[#0A2E22]/12 rounded-2xl p-6 sm:p-10 text-center flex flex-col justify-center h-full">
         <CheckCircle2 className="w-12 h-12 text-[#0A2E22] mx-auto" />
         <h3 className="font-display text-3xl font-semibold text-[#0A2E22] mt-4">
-          Inquiry Prepared
+          Inquiry &amp; Feedback Saved
         </h3>
         <p className="text-base text-[#10241C]/75 max-w-md mx-auto mt-2 leading-relaxed">
-          Thank you, <span className="font-semibold">{name}</span>. Send your inquiry directly on WhatsApp to any of our official lines below:
+          Thank you, <span className="font-semibold">{name}</span>. Your message has been received by our administration team. For instant conversation, reach us on WhatsApp below:
         </p>
         <div className="pt-6 grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-2xl mx-auto w-full">
           {BUREAU_CONTACTS.map((c) => (
@@ -180,12 +202,29 @@ export function ContactFormCard({idPrefix = 'contact'}: {idPrefix?: string}) {
         )}
       </div>
 
+      {submitError && (
+        <div
+          role="alert"
+          className="rounded-xl bg-red-50 border border-red-700/20 px-3.5 py-2.5 text-xs text-red-800"
+        >
+          {submitError}
+        </div>
+      )}
+
       <div className="pt-2 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3">
         <button
           type="submit"
-          className="min-h-[48px] px-6 text-sm sm:text-base font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] active:scale-[0.98] rounded-xl transition-all cursor-pointer"
+          disabled={submitting}
+          className="min-h-[48px] inline-flex items-center justify-center gap-2 px-6 text-sm sm:text-base font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] disabled:opacity-60 active:scale-[0.98] rounded-xl transition-all cursor-pointer"
         >
-          Send Inquiry
+          {submitting ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" />
+              Sending...
+            </>
+          ) : (
+            'Send Inquiry'
+          )}
         </button>
         {BUREAU_CONTACTS.map((c) => (
           <a

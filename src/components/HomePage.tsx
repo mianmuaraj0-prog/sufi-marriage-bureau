@@ -46,6 +46,7 @@ import {TestimonialsCarousel} from './TestimonialsCarousel';
 import {RegistrationFormCard} from './RegistrationFormCard';
 import {ContactFormCard} from './ContactFormCard';
 import {SearchableDropdown, VillageFilterDropdown} from './LocationSelector';
+import {LeadershipSection} from './LeadershipSection';
 
 interface HomePageProps {
   profiles: MatrimonialProfile[];
@@ -519,6 +520,9 @@ export function HomePage({
           </div>
         </RevealSection>
       </section>
+
+      {/* 2B. Leadership Team & Our Mission */}
+      <LeadershipSection variant="home" />
 
       {/* 3. Bride Profiles */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-16 sm:mt-20">

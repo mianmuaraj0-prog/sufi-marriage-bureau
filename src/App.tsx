@@ -31,6 +31,10 @@ import {
   subscribePublicProfiles,
   subscribeVillages,
 } from './services/registrationService';
+import {
+  recordWebsiteVisitOncePerSession,
+  trackButtonClick,
+} from './services/analyticsService';
 
 const STORAGE_KEY = 'sufi_marriage_custom_profiles_v2';
 
@@ -167,6 +171,29 @@ export default function App() {
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  useEffect(() => {
+    if (currentPage !== 'admin') {
+      void recordWebsiteVisitOncePerSession();
+    }
+  }, [currentPage]);
+
+  useEffect(() => {
+    const handleGlobalClick = (event: MouseEvent) => {
+      if (currentPage === 'admin') return;
+      const target = event.target as HTMLElement | null;
+      const anchor = target?.closest('a');
+      if (!anchor) return;
+      const href = anchor.getAttribute('href') || '';
+      if (href.startsWith('https://wa.me/')) {
+        trackButtonClick('whatsapp');
+      } else if (href.startsWith('tel:')) {
+        trackButtonClick('call');
+      }
+    };
+    document.addEventListener('click', handleGlobalClick, true);
+    return () => document.removeEventListener('click', handleGlobalClick, true);
+  }, [currentPage]);
 
   const handleIntroComplete = useCallback(() => {
     setShowIntro(false);

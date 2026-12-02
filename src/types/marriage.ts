@@ -107,3 +107,27 @@ export interface TestimonialItem {
   city: string;
   outcome: string;
 }
+
+export interface SiteDailyStat {
+  dayKey: string;
+  monthKey: string;
+  visitors: number;
+  whatsappClicks: number;
+  callClicks: number;
+  updatedAtMs: number;
+}
+
+export type FeedbackStatus = 'new' | 'reviewed';
+
+export interface FeedbackMessage {
+  id: string;
+  name: string;
+  phone: string;
+  district: DistrictName;
+  tehsil: TehsilName;
+  message: string;
+  status: FeedbackStatus;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+

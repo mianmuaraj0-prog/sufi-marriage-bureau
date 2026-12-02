@@ -8,6 +8,7 @@ import {
 } from '../data/profiles';
 import {IslamicDivider} from './IslamicOrnament';
 import {AnimatedStatNumber, RevealSection} from './MotionPrimitives';
+import {LeadershipSection} from './LeadershipSection';
 
 interface AboutPageProps {
   onNavigate: (page: PageId) => void;
@@ -157,6 +158,8 @@ export function AboutPage({onNavigate}: AboutPageProps) {
           </div>
         </RevealSection>
       </section>
+
+      <LeadershipSection variant="about" />
     </div>
   );
 }
