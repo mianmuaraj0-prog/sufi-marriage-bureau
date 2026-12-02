@@ -1,19 +1,28 @@
 import {
-  DistrictName,
   EducationLevel,
+  MaritalStatus,
   MatrimonialProfile,
   SuccessStory,
-  TehsilName,
   TestimonialItem,
   VillageEntry,
 } from '../types/marriage';
+import {
+  ALL_PUNJAB_TEHSILS,
+  PUNJAB_DISTRICT_NAMES,
+  PUNJAB_TEHSILS_MAP,
+  SEED_VILLAGES_BY_LOCATION,
+} from './punjabLocations';
+
+export {SEED_VILLAGES_BY_LOCATION} from './punjabLocations';
 
 export interface BureauContactNumber {
-  id: 'primary' | 'secondary';
+  id: 'primary' | 'secondary' | 'business';
   label: string;
   display: string;
-  tel: string;
+  tel?: string;
   whatsappDigits: string;
+  supportsCall: boolean;
+  supportsWhatsApp: boolean;
 }
 
 export const BUREAU_CONTACTS: readonly BureauContactNumber[] = [
@@ -23,6 +32,8 @@ export const BUREAU_CONTACTS: readonly BureauContactNumber[] = [
     display: '0341-6313726',
     tel: 'tel:+923416313726',
     whatsappDigits: '923416313726',
+    supportsCall: true,
+    supportsWhatsApp: true,
   },
   {
     id: 'secondary',
@@ -30,13 +41,30 @@ export const BUREAU_CONTACTS: readonly BureauContactNumber[] = [
     display: '0308-8402832',
     tel: 'tel:+923088402832',
     whatsappDigits: '923088402832',
+    supportsCall: true,
+    supportsWhatsApp: true,
+  },
+  {
+    id: 'business',
+    label: 'Business WhatsApp',
+    display: '0342-7314611',
+    whatsappDigits: '923427314611',
+    supportsCall: false,
+    supportsWhatsApp: true,
   },
 ] as const;
+
+export const BUREAU_CALL_CONTACTS = BUREAU_CONTACTS.filter(
+  (c): c is BureauContactNumber & {tel: string} =>
+    Boolean(c.supportsCall && c.tel)
+);
 
 export const BUREAU_PHONE_DISPLAY = '0341-6313726';
 export const BUREAU_PHONE_TEL = 'tel:+923416313726';
 export const BUREAU_SECONDARY_DISPLAY = '0308-8402832';
 export const BUREAU_SECONDARY_TEL = 'tel:+923088402832';
+export const BUREAU_BUSINESS_WA_DISPLAY = '0342-7314611';
+export const BUREAU_BUSINESS_WA_NUMBER = '923427314611';
 export const BUREAU_WHATSAPP_DISPLAY = '0341-6313726';
 export const BUREAU_WHATSAPP_NUMBER = '923416313726';
 
@@ -59,7 +87,7 @@ export const BUREAU_STATISTICS = [
     label: 'Successful Matches',
     urduLabel: 'کامیاب رشتے اور نکاح',
     detail:
-      'Blessed Nikahs arranged across Faisalabad, Nankana Sahib, Sheikhupura & nearby Chaks',
+      'Blessed Nikahs arranged across Faisalabad, Nankana Sahib, Sheikhupura & all Punjab districts',
   },
   {
     id: 'profiles',
@@ -80,141 +108,28 @@ export const BUREAU_STATISTICS = [
   },
 ] as const;
 
-export const DISTRICT_VALUES: readonly DistrictName[] = [
-  'Faisalabad',
-  'Nankana Sahib',
-  'Sheikhupura',
-] as const;
+export const DISTRICT_VALUES: readonly string[] = PUNJAB_DISTRICT_NAMES;
 
 export const DISTRICT_OPTIONS = ['All Districts', ...DISTRICT_VALUES] as const;
 
-export const TEHSIL_VALUES: readonly TehsilName[] = [
-  'Khurrianwala',
-  'Manawala',
-  'Shahkot',
-  'Sangla Hill',
-  'Safdarabad',
-  'Nankana Sahib',
-  'Sheikhupura',
-  'Faisalabad City',
-  'Muridke',
-  'Ferozewala',
-] as const;
+export const TEHSIL_VALUES: readonly string[] = ALL_PUNJAB_TEHSILS;
 
 export const TEHSIL_OPTIONS = [
   'All Tehsils / Cities',
   ...TEHSIL_VALUES,
 ] as const;
 
-export const DISTRICT_TEHSILS: Record<DistrictName, readonly TehsilName[]> = {
-  Faisalabad: ['Khurrianwala', 'Faisalabad City'],
-  'Nankana Sahib': ['Nankana Sahib', 'Shahkot', 'Sangla Hill'],
-  Sheikhupura: [
-    'Sheikhupura',
-    'Safdarabad',
-    'Manawala',
-    'Muridke',
-    'Ferozewala',
-  ],
-};
+export const DISTRICT_DEFAULT_TEHSIL: Record<string, string> =
+  Object.fromEntries(
+    PUNJAB_DISTRICT_NAMES.map((d) => [d, PUNJAB_TEHSILS_MAP[d]?.[0] || d])
+  );
 
-export const DISTRICT_DEFAULT_TEHSIL: Record<DistrictName, TehsilName> = {
-  Faisalabad: 'Khurrianwala',
-  'Nankana Sahib': 'Nankana Sahib',
-  Sheikhupura: 'Sheikhupura',
-};
-
-export function getTehsilsForDistrict(district: string): readonly TehsilName[] {
-  if ((DISTRICT_VALUES as readonly string[]).includes(district)) {
-    return DISTRICT_TEHSILS[district as DistrictName];
+export function getTehsilsForDistrict(district: string): readonly string[] {
+  if (district && district in PUNJAB_TEHSILS_MAP) {
+    return PUNJAB_TEHSILS_MAP[district];
   }
   return TEHSIL_VALUES;
 }
-
-export const SEED_VILLAGES_BY_LOCATION: Record<
-  DistrictName,
-  Partial<Record<TehsilName, readonly string[]>>
-> = {
-  Faisalabad: {
-    Khurrianwala: [
-      'Chak 103 RB',
-      'Chak 266 RB Khurrianwala',
-      'Chak 197 RB',
-      'Chak 100 RB',
-      'Chak 198 RB',
-      'Chak 267 RB',
-    ],
-    'Faisalabad City': [
-      'Ghulam Muhammad Abad',
-      'Madina Town',
-      'Peoples Colony',
-      'Samanabad',
-      'Chak 204 RB',
-      'Dijkot Road Chaks',
-    ],
-  },
-  'Nankana Sahib': {
-    Shahkot: [
-      'Manawala',
-      'Khai',
-      'Chak No 12',
-      'Chak No 45',
-      'Kot Rehmat Khan',
-      'Chak 78 RB Shahkot',
-      'Nawan Pind Chak 82 RB',
-    ],
-    'Nankana Sahib': [
-      'More Khunda / Chak 6 Nankana',
-      'Bucheki',
-      'Warburton',
-      'Syedwala',
-      'Chak 7 Nankana',
-      'Mangtanwala',
-    ],
-    'Sangla Hill': [
-      'Chak 44 RB Sangla',
-      'Chak 42 RB',
-      'Marh Balochan',
-      'Chak 124 RB',
-      'Salooni Jhal',
-    ],
-  },
-  Sheikhupura: {
-    Safdarabad: [
-      'Chak 19 RB Safdarabad',
-      'Khankah Dogran',
-      'Bahaudinpur',
-      'Miranpur',
-      'Kotla Kalan',
-    ],
-    Manawala: [
-      'Chak 12 Manawala',
-      'Manawala Mandi',
-      'Chak 14 Manawala',
-      'Jandiala Sher Khan',
-      'Bhikhi Road',
-    ],
-    Sheikhupura: [
-      'Bhidiana Road Colony',
-      'Feroze Wattwan',
-      'Bhikhi',
-      'Housing Colony',
-      'Chak 16 Sheikhupura',
-    ],
-    Muridke: [
-      'Kot Pindi Das',
-      'Narang Mandi',
-      'Kala Shah Kaku',
-      'Dera Chahal',
-    ],
-    Ferozewala: [
-      'Rachna Town / Chak 44 Ferozewala',
-      'Shahdara Town',
-      'Imamia Colony',
-      'Khanpur',
-    ],
-  },
-};
 
 export function getVillagesForExactLocation(
   district: string,
@@ -222,17 +137,12 @@ export function getVillagesForExactLocation(
   registeredVillages: VillageEntry[] = [],
   profiles: MatrimonialProfile[] = []
 ): string[] {
-  if (
-    !district ||
-    !tehsil ||
-    !(DISTRICT_VALUES as readonly string[]).includes(district) ||
-    !(TEHSIL_VALUES as readonly string[]).includes(tehsil)
-  ) {
+  if (!district || !tehsil) {
     return [];
   }
 
-  const dist = district as DistrictName;
-  const teh = tehsil as TehsilName;
+  const distLower = district.trim().toLowerCase();
+  const tehLower = tehsil.trim().toLowerCase();
   const seen = new Map<string, string>();
 
   const addName = (raw: string | undefined) => {
@@ -246,20 +156,26 @@ export function getVillagesForExactLocation(
 
   // 1. Dynamically registered villages from Firestore under (District, Tehsil)
   for (const v of registeredVillages) {
-    if (v.district === dist && v.tehsil === teh) {
+    if (
+      v.district.trim().toLowerCase() === distLower &&
+      v.tehsil.trim().toLowerCase() === tehLower
+    ) {
       addName(v.name);
     }
   }
 
   // 2. Curated seed villages for (District, Tehsil)
-  const seeds = SEED_VILLAGES_BY_LOCATION[dist]?.[teh] || [];
+  const seeds = SEED_VILLAGES_BY_LOCATION[district]?.[tehsil] || [];
   for (const s of seeds) {
     addName(s);
   }
 
   // 3. Villages from verified/registered matrimonial profiles matching (District, Tehsil)
   for (const p of profiles) {
-    if (p.district === dist && p.tehsil === teh) {
+    if (
+      p.district.trim().toLowerCase() === distLower &&
+      p.tehsil.trim().toLowerCase() === tehLower
+    ) {
       addName(p.village);
     }
   }
@@ -275,14 +191,8 @@ export function getVillagesForFilter(
   registeredVillages: VillageEntry[] = [],
   profiles: MatrimonialProfile[] = []
 ): string[] {
-  const hasDistrict =
-    Boolean(district) &&
-    district !== 'All Districts' &&
-    (DISTRICT_VALUES as readonly string[]).includes(district);
-  const hasTehsil =
-    Boolean(tehsil) &&
-    tehsil !== 'All Tehsils / Cities' &&
-    (TEHSIL_VALUES as readonly string[]).includes(tehsil);
+  const hasDistrict = Boolean(district) && district !== 'All Districts';
+  const hasTehsil = Boolean(tehsil) && tehsil !== 'All Tehsils / Cities';
 
   const seen = new Map<string, string>();
   const addName = (raw: string | undefined) => {
@@ -330,20 +240,77 @@ export const AGE_RANGE_OPTIONS = [
   '35+',
 ] as const;
 
+export const MARITAL_STATUS_VALUES: readonly MaritalStatus[] = [
+  'Single',
+  'Divorce',
+  'Widow/Widower',
+] as const;
+
+export const MARITAL_STATUS_OPTIONS = [
+  'All Marital Status',
+  ...MARITAL_STATUS_VALUES,
+] as const;
+
 export const EDUCATION_VALUES: readonly EducationLevel[] = [
-  'Uneducated (ان پڑھ)',
+  'Uneducated',
   'Primary',
   'Middle',
   'Matric',
   'Intermediate',
   'Graduate',
   'Master',
+  'Islamic Education',
 ] as const;
+
+export const EDUCATION_LABELS: Record<EducationLevel, string> = {
+  Uneducated: 'Uneducated (ان پڑھ)',
+  Primary: 'Primary',
+  Middle: 'Middle',
+  Matric: 'Matric',
+  Intermediate: 'Intermediate',
+  Graduate: 'Graduate',
+  Master: 'Master',
+  'Islamic Education': 'Islamic Education (دینی تعلیم)',
+};
 
 export const EDUCATION_OPTIONS = [
   'All Education',
   ...EDUCATION_VALUES,
 ] as const;
+
+export const COMMON_CASTE_VALUES: readonly string[] = [
+  'Arain',
+  'Jutt',
+  'Rajput',
+  'Gujjar',
+  'Malik (Awan)',
+  'Syed',
+  'Sheikh',
+  'Doger',
+  'Bhatti',
+  'Mughal',
+  'Khokhar',
+  'Butt',
+  'Qureshi',
+  'Pathan',
+] as const;
+
+export function getCasteFilterOptions(profiles: MatrimonialProfile[]): string[] {
+  const seen = new Map<string, string>();
+  for (const c of COMMON_CASTE_VALUES) {
+    seen.set(c.toLowerCase(), c);
+  }
+  for (const p of profiles) {
+    const cleaned = (p.caste || '').trim();
+    if (cleaned && !seen.has(cleaned.toLowerCase())) {
+      seen.set(cleaned.toLowerCase(), cleaned);
+    }
+  }
+  return [
+    'All Castes',
+    ...Array.from(seen.values()).sort((a, b) => a.localeCompare(b)),
+  ];
+}
 
 export const INITIAL_PROFILES: MatrimonialProfile[] = [
   // BRIDE PROFILES (Local Punjab — Faisalabad, Nankana Sahib, Sheikhupura & Villages)
@@ -462,7 +429,7 @@ export const INITIAL_PROFILES: MatrimonialProfile[] = [
     caste: 'Malik (Awan)',
     age: 27,
     height: "5'4\"",
-    maritalStatus: 'Divorced',
+    maritalStatus: 'Divorce',
     education: 'Middle',
     occupation: 'Homemaker (Clean Character)',
     monthlyIncome: 'Family Supported',
@@ -593,7 +560,7 @@ export const INITIAL_PROFILES: MatrimonialProfile[] = [
     age: 30,
     height: "5'11\"",
     maritalStatus: 'Single',
-    education: 'Uneducated (ان پڑھ)',
+    education: 'Uneducated',
     occupation: 'Dairy Farm Owner & Livestock Trader',
     monthlyIncome: 'PKR 140,000',
     district: 'Sheikhupura',

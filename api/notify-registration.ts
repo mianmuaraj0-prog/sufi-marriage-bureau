@@ -14,6 +14,14 @@ interface VercelResponse extends ServerResponse {
   json(data: unknown): void;
 }
 
+export const config = {
+  api: {
+    bodyParser: {
+      sizeLimit: '512kb',
+    },
+  },
+};
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === 'GET') {
     res.status(200).json({

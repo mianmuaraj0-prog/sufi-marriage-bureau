@@ -127,7 +127,7 @@ export function Footer({onNavigate, onReplayIntro}: FooterProps) {
             </div>
           </div>
 
-          {/* Direct Contact — Call & WhatsApp on Both Numbers */}
+          {/* Direct Contact — Call & WhatsApp + Business WhatsApp */}
           <div className="md:col-span-3 space-y-3 text-sm">
             <div className="text-xs font-semibold text-[#E8C86E]">
               Call &amp; WhatsApp Desk
@@ -135,29 +135,37 @@ export function Footer({onNavigate, onReplayIntro}: FooterProps) {
             <div className="space-y-3 text-[#FAF9F5]/85 tabular-nums">
               {BUREAU_CONTACTS.map((c) => (
                 <div key={c.id} className="space-y-1">
-                  <div>
-                    <a
-                      href={c.tel}
-                      className="inline-flex items-center gap-2 hover:text-[#E8C86E] transition-colors font-semibold"
-                    >
-                      <Phone className="w-4 h-4 text-[#E8C86E]" />
-                      <span>Call: {c.display}</span>
-                    </a>
-                  </div>
-                  <div>
-                    <a
-                      href={buildWhatsAppUrlFor(
-                        c.whatsappDigits,
-                        'Assalam-o-Alaikum, I would like to inquire about Sufi Marriage Bureau.'
-                      )}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 text-xs text-[#E8C86E]/90 hover:text-white transition-colors"
-                    >
-                      <MessageCircle className="w-3.5 h-3.5 text-[#E8C86E]" />
-                      <span>WhatsApp: {c.display}</span>
-                    </a>
-                  </div>
+                  {c.supportsCall && c.tel && (
+                    <div>
+                      <a
+                        href={c.tel}
+                        className="inline-flex items-center gap-2 hover:text-[#E8C86E] transition-colors font-semibold"
+                      >
+                        <Phone className="w-4 h-4 text-[#E8C86E]" />
+                        <span>Call: {c.display}</span>
+                      </a>
+                    </div>
+                  )}
+                  {c.supportsWhatsApp && (
+                    <div>
+                      <a
+                        href={buildWhatsAppUrlFor(
+                          c.whatsappDigits,
+                          'Assalam-o-Alaikum, I would like to inquire about Sufi Marriage Bureau.'
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 text-xs text-[#E8C86E]/90 hover:text-white transition-colors"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5 text-[#E8C86E]" />
+                        <span>
+                          {c.supportsCall
+                            ? `WhatsApp: ${c.display}`
+                            : `Business WhatsApp: ${c.display}`}
+                        </span>
+                      </a>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -167,7 +175,7 @@ export function Footer({onNavigate, onReplayIntro}: FooterProps) {
         <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#FAF9F5]/65 tabular-nums">
           <p>© 2026 Sufi Marriage Bureau</p>
           <p className="text-center">
-            Call &amp; WhatsApp: 0341-6313726 · 0308-8402832
+            Call &amp; WhatsApp: 0341-6313726 · 0308-8402832 | Business WhatsApp: 0342-7314611
           </p>
         </div>
       </div>

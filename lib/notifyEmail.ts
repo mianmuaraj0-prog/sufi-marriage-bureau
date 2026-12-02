@@ -25,6 +25,7 @@ export interface RegistrationNotificationPayload {
   guardianPhone: string;
   whatsappNumber: string;
   guardianEmail?: string;
+  photoDataUrl?: string;
 }
 
 export interface EmailNotificationResult {
@@ -97,6 +98,14 @@ export function validateNotificationPayload(
   const guardianPhone = cleanField(obj.guardianPhone, 20);
   const rawWhatsapp = cleanField(obj.whatsappNumber, 20) || guardianPhone;
   const guardianEmail = cleanField(obj.guardianEmail, 120);
+  const rawPhoto =
+    typeof obj.photoDataUrl === 'string' ? obj.photoDataUrl.trim() : '';
+  const photoDataUrl =
+    rawPhoto &&
+    rawPhoto.length <= 150000 &&
+    /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(rawPhoto)
+      ? rawPhoto
+      : undefined;
 
   if (
     !/^[a-zA-Z0-9_-]{4,24}$/.test(id) ||
@@ -142,6 +151,7 @@ export function validateNotificationPayload(
     guardianPhone,
     whatsappNumber: rawWhatsapp,
     ...(guardianEmail ? {guardianEmail} : {}),
+    ...(photoDataUrl ? {photoDataUrl} : {}),
   };
 }
 
@@ -186,6 +196,7 @@ export async function sendRegistrationNotificationEmail(
     `Village / Chak: ${payload.village}`,
     `Family Details: ${payload.familyDetails}`,
     `Partner Preferences: ${payload.partnerPreference}`,
+    `Private Photo: ${payload.photoDataUrl ? 'Attached & stored in Admin Dashboard' : 'Not provided'}`,
     ``,
     `Confidential Contact Details:`,
     `Phone Number: ${payload.guardianPhone}`,
@@ -237,6 +248,12 @@ export async function sendRegistrationNotificationEmail(
     </div>
   </div>`;
 
+  const parsedPhoto = payload.photoDataUrl?.match(
+    /^data:(image\/(jpeg|jpg|png|webp));base64,([A-Za-z0-9+/=]+)$/
+  );
+  const photoExt = parsedPhoto?.[2] === 'png' ? 'png' : parsedPhoto?.[2] === 'webp' ? 'webp' : 'jpg';
+  const photoFilename = `${payload.id}-photo.${photoExt}`;
+
   const smtpUser = process.env.SMTP_USER?.trim();
   const smtpPass = process.env.SMTP_PASS?.trim();
   const smtpHost = process.env.SMTP_HOST?.trim() || 'smtp.gmail.com';
@@ -264,6 +281,17 @@ export async function sendRegistrationNotificationEmail(
         subject,
         text: textBody,
         html: htmlBody,
+        ...(parsedPhoto
+          ? {
+              attachments: [
+                {
+                  filename: photoFilename,
+                  content: Buffer.from(parsedPhoto[3], 'base64'),
+                  contentType: parsedPhoto[1],
+                },
+              ],
+            }
+          : {}),
       });
 
       return {ok: true, delivered: true, provider: 'smtp'};
@@ -301,6 +329,16 @@ export async function sendRegistrationNotificationEmail(
           subject,
           text: textBody,
           html: htmlBody,
+          ...(parsedPhoto
+            ? {
+                attachments: [
+                  {
+                    filename: photoFilename,
+                    content: parsedPhoto[3],
+                  },
+                ],
+              }
+            : {}),
         }),
       });
 

@@ -74,6 +74,9 @@ function buildWhatsAppAlertText(payload: RegistrationNotificationPayload): strin
     ...(payload.guardianEmail ? [`Email: ${payload.guardianEmail}`] : []),
     `Family: ${payload.familyDetails}`,
     `Preferences: ${payload.partnerPreference}`,
+    ...(payload.photoDataUrl
+      ? ['Photo: Attached in Admin Dashboard & Email']
+      : []),
   ].join('\n');
 }
 

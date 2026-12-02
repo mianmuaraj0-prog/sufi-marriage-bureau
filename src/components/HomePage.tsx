@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import {motion} from 'motion/react';
 import {
+  EducationLevel,
   MatrimonialProfile,
   PageId,
   ProfileGender,
@@ -20,12 +21,16 @@ import {
 } from '../types/marriage';
 import {
   AGE_RANGE_OPTIONS,
+  BUREAU_CALL_CONTACTS,
   BUREAU_CONTACTS,
   BUREAU_STATISTICS,
-  DISTRICT_OPTIONS,
-  EDUCATION_OPTIONS,
+  DISTRICT_VALUES,
+  EDUCATION_LABELS,
+  EDUCATION_VALUES,
+  MARITAL_STATUS_OPTIONS,
   SUCCESS_STORIES,
   buildWhatsAppUrlFor,
+  getCasteFilterOptions,
   getTehsilsForDistrict,
   getVillagesForFilter,
 } from '../data/profiles';
@@ -40,7 +45,7 @@ import {SwipeableProfileTrack} from './SwipeableProfileTrack';
 import {TestimonialsCarousel} from './TestimonialsCarousel';
 import {RegistrationFormCard} from './RegistrationFormCard';
 import {ContactFormCard} from './ContactFormCard';
-import {VillageFilterDropdown} from './LocationSelector';
+import {SearchableDropdown, VillageFilterDropdown} from './LocationSelector';
 
 interface HomePageProps {
   profiles: MatrimonialProfile[];
@@ -72,12 +77,19 @@ export function HomePage({
   const [district, setDistrict] = useState<string>('All Districts');
   const [tehsil, setTehsil] = useState<string>('All Tehsils / Cities');
   const [village, setVillage] = useState<string>('All Villages');
+  const [caste, setCaste] = useState<string>('All Castes');
+  const [maritalStatus, setMaritalStatus] = useState<string>('All Marital Status');
   const [ageRange, setAgeRange] = useState<string>('All Ages');
   const [education, setEducation] = useState<string>('All Education');
 
-  const tehsilOptions = useMemo(
-    () => ['All Tehsils / Cities', ...getTehsilsForDistrict(district)],
+  const tehsilValues = useMemo(
+    () => getTehsilsForDistrict(district),
     [district]
+  );
+
+  const casteValues = useMemo(
+    () => getCasteFilterOptions(profiles).filter((c) => c !== 'All Castes'),
+    [profiles]
   );
 
   const villageOptions = useMemo(
@@ -95,6 +107,8 @@ export function HomePage({
       district,
       tehsil,
       village,
+      caste,
+      maritalStatus,
       ageRange,
       education,
     });
@@ -189,9 +203,9 @@ export function HomePage({
               Trusted, confidential matchmaking for respected families across Faisalabad, Nankana Sahib, Sheikhupura, Khurrianwala, Manawala, Shahkot, Sangla Hill, Safdarabad, Muridke, Ferozewala, and local Chaks/villages.
             </p>
 
-            {/* Call-To-Action Buttons — Register + Both Call & WhatsApp Numbers */}
+            {/* Call-To-Action Buttons — Register + Call/WhatsApp (0341 & 0308) + Business WhatsApp Only (0342-7314611) */}
             <div className="mt-8 sm:mt-10 space-y-3.5">
-              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3.5">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3">
                 <motion.button
                   type="button"
                   onClick={scrollToRegistration}
@@ -219,17 +233,21 @@ export function HomePage({
                     rel="noopener noreferrer"
                     whileHover={{y: -2}}
                     whileTap={{scale: 0.98}}
-                    className="min-h-[50px] inline-flex items-center justify-center gap-2 px-5 text-sm sm:text-base font-semibold text-[#0A2E22] bg-[#E8C86E] hover:bg-[#F0D68A] rounded-xl transition-colors duration-150 whitespace-nowrap tabular-nums"
+                    className="min-h-[50px] inline-flex items-center justify-center gap-2 px-4 text-sm font-semibold text-[#0A2E22] bg-[#E8C86E] hover:bg-[#F0D68A] rounded-xl transition-colors duration-150 whitespace-nowrap tabular-nums"
                   >
                     <MessageCircle className="w-4 h-4 shrink-0" />
-                    <span>WhatsApp {c.display}</span>
+                    <span>
+                      {c.id === 'business'
+                        ? `Business WA ${c.display}`
+                        : `WhatsApp ${c.display}`}
+                    </span>
                   </motion.a>
                 ))}
               </div>
 
               <div className="flex flex-wrap items-center gap-4 text-xs sm:text-sm text-[#FAF9F5]/85 tabular-nums">
                 <span className="text-[#E8C86E] font-medium">Direct Call:</span>
-                {BUREAU_CONTACTS.map((c) => (
+                {BUREAU_CALL_CONTACTS.map((c) => (
                   <a
                     key={c.id}
                     href={c.tel}
@@ -258,7 +276,7 @@ export function HomePage({
                   Search Local Punjab Proposals
                 </h2>
                 <p className="text-xs sm:text-sm text-[#10241C]/65 mt-0.5">
-                  Filter by District, Tehsil / City, Age Range, and Education
+                  Filter across all Punjab Districts, Tehsils, Villages, Caste, Marital Status, Age &amp; Education
                 </p>
               </div>
               <div className="grid grid-cols-2 sm:inline-flex items-center p-1 bg-[#FAF9F5] border border-[#0A2E22]/12 rounded-xl">
@@ -287,55 +305,35 @@ export function HomePage({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5 items-end">
-              <div>
-                <label
-                  htmlFor="home-district"
-                  className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
-                >
-                  1. District
-                </label>
-                <select
-                  id="home-district"
-                  value={district}
-                  onChange={(e) => {
-                    setDistrict(e.target.value);
-                    setTehsil('All Tehsils / Cities');
-                    setVillage('All Villages');
-                  }}
-                  className="w-full min-h-[44px] px-3 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl text-[#10241C] focus:outline-none focus:border-[#0A2E22]"
-                >
-                  {DISTRICT_OPTIONS.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 items-end">
+              <SearchableDropdown
+                id="home-district"
+                label="1. District (All Punjab)"
+                value={district}
+                placeholder="All Districts"
+                searchPlaceholder="Search Punjab district..."
+                options={DISTRICT_VALUES}
+                allOptionLabel="All Districts"
+                onChange={(nextDistrict) => {
+                  setDistrict(nextDistrict);
+                  setTehsil('All Tehsils / Cities');
+                  setVillage('All Villages');
+                }}
+              />
 
-              <div>
-                <label
-                  htmlFor="home-tehsil"
-                  className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
-                >
-                  2. Tehsil / City
-                </label>
-                <select
-                  id="home-tehsil"
-                  value={tehsil}
-                  onChange={(e) => {
-                    setTehsil(e.target.value);
-                    setVillage('All Villages');
-                  }}
-                  className="w-full min-h-[44px] px-3 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl text-[#10241C] focus:outline-none focus:border-[#0A2E22]"
-                >
-                  {tehsilOptions.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <SearchableDropdown
+                id="home-tehsil"
+                label="2. Tehsil / City"
+                value={tehsil}
+                placeholder="All Tehsils / Cities"
+                searchPlaceholder="Search tehsil..."
+                options={tehsilValues}
+                allOptionLabel="All Tehsils / Cities"
+                onChange={(nextTehsil) => {
+                  setTehsil(nextTehsil);
+                  setVillage('All Villages');
+                }}
+              />
 
               <VillageFilterDropdown
                 id="home-village"
@@ -346,6 +344,38 @@ export function HomePage({
                 onChange={setVillage}
                 villages={villageOptions}
               />
+
+              <SearchableDropdown
+                id="home-caste"
+                label="Caste / Biradri"
+                value={caste}
+                placeholder="All Castes"
+                searchPlaceholder="Search caste..."
+                options={casteValues}
+                allOptionLabel="All Castes"
+                onChange={setCaste}
+              />
+
+              <div>
+                <label
+                  htmlFor="home-marital"
+                  className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
+                >
+                  Marital Status
+                </label>
+                <select
+                  id="home-marital"
+                  value={maritalStatus}
+                  onChange={(e) => setMaritalStatus(e.target.value)}
+                  className="w-full min-h-[46px] px-3 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl text-[#10241C] focus:outline-none focus:border-[#0A2E22]"
+                >
+                  {MARITAL_STATUS_OPTIONS.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
               <div>
                 <label
@@ -358,7 +388,7 @@ export function HomePage({
                   id="home-age"
                   value={ageRange}
                   onChange={(e) => setAgeRange(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl text-[#10241C] focus:outline-none focus:border-[#0A2E22]"
+                  className="w-full min-h-[46px] px-3 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl text-[#10241C] focus:outline-none focus:border-[#0A2E22]"
                 >
                   {AGE_RANGE_OPTIONS.map((a) => (
                     <option key={a} value={a}>
@@ -379,11 +409,12 @@ export function HomePage({
                   id="home-education"
                   value={education}
                   onChange={(e) => setEducation(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl text-[#10241C] focus:outline-none focus:border-[#0A2E22]"
+                  className="w-full min-h-[46px] px-3 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl text-[#10241C] focus:outline-none focus:border-[#0A2E22]"
                 >
-                  {EDUCATION_OPTIONS.map((edu) => (
+                  <option value="All Education">All Education</option>
+                  {EDUCATION_VALUES.map((edu: EducationLevel) => (
                     <option key={edu} value={edu}>
-                      {edu}
+                      {EDUCATION_LABELS[edu]}
                     </option>
                   ))}
                 </select>
@@ -391,7 +422,7 @@ export function HomePage({
 
               <button
                 type="submit"
-                className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm sm:text-base font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] active:scale-[0.98] rounded-xl transition-all duration-150 cursor-pointer whitespace-nowrap"
+                className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm sm:text-base font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] active:scale-[0.98] rounded-xl transition-all duration-150 cursor-pointer whitespace-nowrap"
               >
                 <Search className="w-4 h-4 text-[#E8C86E]" />
                 Find Matches
@@ -778,23 +809,35 @@ export function HomePage({
                   Call &amp; WhatsApp Desk
                 </h3>
                 <div className="space-y-3 text-sm text-[#10241C]/80">
-                  {BUREAU_CONTACTS.map((c, idx) => (
+                  {BUREAU_CONTACTS.map((c) => (
                     <div
                       key={c.id}
                       className="flex items-start justify-between gap-3 pb-2.5 border-b border-[#0A2E22]/10"
                     >
                       <div className="flex items-start gap-2.5">
-                        <Phone className="w-4 h-4 text-[#7A1724] mt-1 shrink-0" />
+                        {c.supportsCall ? (
+                          <Phone className="w-4 h-4 text-[#7A1724] mt-1 shrink-0" />
+                        ) : (
+                          <MessageCircle className="w-4 h-4 text-[#0A2E22] mt-1 shrink-0" />
+                        )}
                         <div>
                           <span className="block text-xs text-[#10241C]/55">
-                            Line {idx + 1} (Call + WhatsApp)
+                            {c.supportsCall
+                              ? `${c.label} (Call + WhatsApp)`
+                              : `${c.label} (WhatsApp Only)`}
                           </span>
-                          <a
-                            href={c.tel}
-                            className="font-semibold text-[#0A2E22] hover:text-[#7A1724] tabular-nums"
-                          >
-                            {c.display}
-                          </a>
+                          {c.supportsCall && c.tel ? (
+                            <a
+                              href={c.tel}
+                              className="font-semibold text-[#0A2E22] hover:text-[#7A1724] tabular-nums"
+                            >
+                              {c.display}
+                            </a>
+                          ) : (
+                            <span className="font-semibold text-[#0A2E22] tabular-nums">
+                              {c.display}
+                            </span>
+                          )}
                         </div>
                       </div>
                       <a
@@ -804,10 +847,10 @@ export function HomePage({
                         )}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="min-h-[36px] inline-flex items-center gap-1.5 px-3 text-xs font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] rounded-lg"
+                        className="min-h-[36px] inline-flex items-center gap-1.5 px-3 text-xs font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] rounded-lg shrink-0"
                       >
                         <MessageCircle className="w-3.5 h-3.5 text-[#E8C86E]" />
-                        WhatsApp
+                        {c.supportsCall ? 'WhatsApp' : 'WhatsApp Only'}
                       </a>
                     </div>
                   ))}
@@ -818,7 +861,7 @@ export function HomePage({
                         Service Areas
                       </span>
                       <span className="font-medium text-[#10241C]">
-                        Faisalabad · Nankana Sahib · Sheikhupura &amp; Nearby Villages / Chaks
+                        All Punjab Districts, Tehsils &amp; Nearby Villages / Chaks
                       </span>
                     </div>
                   </div>
@@ -835,20 +878,20 @@ export function HomePage({
                   </div>
                 </div>
                 <div className="pt-2 grid grid-cols-2 gap-3">
-                  <a
-                    href={BUREAU_CONTACTS[0].tel}
-                    className="min-h-[46px] inline-flex items-center justify-center gap-2 px-3 text-xs sm:text-sm font-semibold text-[#7A1724] border border-[#7A1724]/30 hover:bg-[#7A1724]/5 active:scale-[0.98] rounded-xl transition-all whitespace-nowrap tabular-nums"
-                  >
-                    <Phone className="w-4 h-4" />
-                    Call 0341-6313726
-                  </a>
-                  <a
-                    href={BUREAU_CONTACTS[1].tel}
-                    className="min-h-[46px] inline-flex items-center justify-center gap-2 px-3 text-xs sm:text-sm font-semibold text-[#0A2E22] border border-[#0A2E22]/25 hover:bg-[#0A2E22]/5 active:scale-[0.98] rounded-xl transition-all whitespace-nowrap tabular-nums"
-                  >
-                    <Phone className="w-4 h-4" />
-                    Call 0308-8402832
-                  </a>
+                  {BUREAU_CALL_CONTACTS.map((c, idx) => (
+                    <a
+                      key={c.id}
+                      href={c.tel}
+                      className={`min-h-[46px] inline-flex items-center justify-center gap-2 px-3 text-xs sm:text-sm font-semibold rounded-xl transition-all whitespace-nowrap tabular-nums active:scale-[0.98] ${
+                        idx === 0
+                          ? 'text-[#7A1724] border border-[#7A1724]/30 hover:bg-[#7A1724]/5'
+                          : 'text-[#0A2E22] border border-[#0A2E22]/25 hover:bg-[#0A2E22]/5'
+                      }`}
+                    >
+                      <Phone className="w-4 h-4" />
+                      Call {c.display}
+                    </a>
+                  ))}
                 </div>
               </div>
             </div>

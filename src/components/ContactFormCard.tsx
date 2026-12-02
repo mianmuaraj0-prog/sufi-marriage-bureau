@@ -8,6 +8,7 @@ import {
   getTehsilsForDistrict,
 } from '../data/profiles';
 import {DistrictName} from '../types/marriage';
+import {SearchableDropdown} from './LocationSelector';
 
 export function ContactFormCard({idPrefix = 'contact'}: {idPrefix?: string}) {
   const [name, setName] = useState('');
@@ -46,19 +47,19 @@ export function ContactFormCard({idPrefix = 'contact'}: {idPrefix?: string}) {
           Inquiry Prepared
         </h3>
         <p className="text-base text-[#10241C]/75 max-w-md mx-auto mt-2 leading-relaxed">
-          Thank you, <span className="font-semibold">{name}</span>. Send your inquiry directly on WhatsApp to either of our official numbers below:
+          Thank you, <span className="font-semibold">{name}</span>. Send your inquiry directly on WhatsApp to any of our official lines below:
         </p>
-        <div className="pt-6 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-lg mx-auto w-full">
+        <div className="pt-6 grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-2xl mx-auto w-full">
           {BUREAU_CONTACTS.map((c) => (
             <a
               key={c.id}
               href={buildWhatsAppUrlFor(c.whatsappDigits, inquiryBody)}
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] active:scale-[0.98] rounded-xl transition-all tabular-nums"
+              className="min-h-[48px] inline-flex items-center justify-center gap-2 px-4 text-xs sm:text-sm font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] active:scale-[0.98] rounded-xl transition-all tabular-nums whitespace-nowrap"
             >
-              <MessageCircle className="w-4 h-4 text-[#D8B45A]" />
-              WhatsApp {c.display}
+              <MessageCircle className="w-4 h-4 text-[#D8B45A] shrink-0" />
+              {c.supportsCall ? c.display : `Business WA: ${c.display}`}
             </a>
           ))}
         </div>
@@ -135,51 +136,28 @@ export function ContactFormCard({idPrefix = 'contact'}: {idPrefix?: string}) {
           )}
         </div>
 
-        <div>
-          <label
-            htmlFor={`${idPrefix}-district`}
-            className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
-          >
-            District
-          </label>
-          <select
-            id={`${idPrefix}-district`}
-            value={district}
-            onChange={(e) => {
-              const nextDistrict = e.target.value as DistrictName;
-              setDistrict(nextDistrict);
-              setTehsil(DISTRICT_DEFAULT_TEHSIL[nextDistrict]);
-            }}
-            className="w-full min-h-[46px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
-          >
-            {DISTRICT_VALUES.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </select>
-        </div>
+        <SearchableDropdown
+          id={`${idPrefix}-district`}
+          label="District"
+          value={district}
+          placeholder="Select Punjab District..."
+          searchPlaceholder="Search Punjab district..."
+          options={DISTRICT_VALUES}
+          onChange={(nextDistrict) => {
+            setDistrict(nextDistrict);
+            setTehsil(DISTRICT_DEFAULT_TEHSIL[nextDistrict] || '');
+          }}
+        />
 
-        <div>
-          <label
-            htmlFor={`${idPrefix}-tehsil`}
-            className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
-          >
-            Tehsil / City
-          </label>
-          <select
-            id={`${idPrefix}-tehsil`}
-            value={tehsil}
-            onChange={(e) => setTehsil(e.target.value)}
-            className="w-full min-h-[46px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
-          >
-            {availableTehsils.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-        </div>
+        <SearchableDropdown
+          id={`${idPrefix}-tehsil`}
+          label="Tehsil / City"
+          value={tehsil}
+          placeholder="Select Tehsil / City..."
+          searchPlaceholder={`Search tehsils in ${district}...`}
+          options={availableTehsils}
+          onChange={setTehsil}
+        />
       </div>
 
       <div>
@@ -215,10 +193,10 @@ export function ContactFormCard({idPrefix = 'contact'}: {idPrefix?: string}) {
             href={buildWhatsAppUrlFor(c.whatsappDigits, inquiryBody)}
             target="_blank"
             rel="noopener noreferrer"
-            className="min-h-[48px] inline-flex items-center justify-center gap-2 px-4 text-xs sm:text-sm font-semibold text-[#0A2E22] border border-[#0A2E22]/20 hover:bg-[#0A2E22]/5 active:scale-[0.98] rounded-xl transition-all tabular-nums"
+            className="min-h-[48px] inline-flex items-center justify-center gap-2 px-4 text-xs sm:text-sm font-semibold text-[#0A2E22] border border-[#0A2E22]/20 hover:bg-[#0A2E22]/5 active:scale-[0.98] rounded-xl transition-all tabular-nums whitespace-nowrap"
           >
-            <MessageCircle className="w-4 h-4 text-[#B88B28]" />
-            WhatsApp {c.display}
+            <MessageCircle className="w-4 h-4 text-[#B88B28] shrink-0" />
+            {c.supportsCall ? `WhatsApp ${c.display}` : `Business WA: ${c.display}`}
           </a>
         ))}
       </div>

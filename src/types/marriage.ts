@@ -17,28 +17,20 @@ export type WhatsappNotificationStatus =
   | 'failed';
 export type ProfileGender = 'bride' | 'groom';
 
+export type MaritalStatus = 'Single' | 'Divorce' | 'Widow/Widower';
+
 export type EducationLevel =
-  | 'Uneducated (ان پڑھ)'
+  | 'Uneducated'
   | 'Primary'
   | 'Middle'
   | 'Matric'
   | 'Intermediate'
   | 'Graduate'
-  | 'Master';
+  | 'Master'
+  | 'Islamic Education';
 
-export type DistrictName = 'Faisalabad' | 'Nankana Sahib' | 'Sheikhupura';
-
-export type TehsilName =
-  | 'Khurrianwala'
-  | 'Manawala'
-  | 'Shahkot'
-  | 'Sangla Hill'
-  | 'Safdarabad'
-  | 'Nankana Sahib'
-  | 'Sheikhupura'
-  | 'Faisalabad City'
-  | 'Muridke'
-  | 'Ferozewala';
+export type DistrictName = string;
+export type TehsilName = string;
 
 export interface MatrimonialProfile {
   id: string;
@@ -47,7 +39,7 @@ export interface MatrimonialProfile {
   caste: string;
   age: number;
   height: string;
-  maritalStatus: 'Single' | 'Divorced' | 'Widowed';
+  maritalStatus: MaritalStatus;
   education: EducationLevel;
   educationDetails?: string;
   occupation: string;
@@ -66,6 +58,7 @@ export interface RegistrationSubmission extends MatrimonialProfile {
   guardianPhone: string;
   whatsappNumber: string;
   guardianEmail?: string;
+  photoDataUrl?: string;
   status: RegistrationStatus;
   emailNotificationStatus: EmailNotificationStatus;
   whatsappNotificationStatus?: WhatsappNotificationStatus;
@@ -89,6 +82,8 @@ export interface SearchFilters {
   village: string;
   ageRange: string;
   education: string;
+  caste: string;
+  maritalStatus: string;
 }
 
 export interface SuccessStory {

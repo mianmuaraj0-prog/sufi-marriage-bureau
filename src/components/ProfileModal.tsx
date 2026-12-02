@@ -2,7 +2,12 @@ import React, {useEffect} from 'react';
 import {AnimatePresence, motion} from 'motion/react';
 import {X, Phone, MessageCircle, ShieldCheck} from 'lucide-react';
 import {MatrimonialProfile} from '../types/marriage';
-import {BUREAU_CONTACTS, buildWhatsAppUrlFor} from '../data/profiles';
+import {
+  BUREAU_CALL_CONTACTS,
+  BUREAU_CONTACTS,
+  EDUCATION_LABELS,
+  buildWhatsAppUrlFor,
+} from '../data/profiles';
 import {IslamicCrest} from './IslamicOrnament';
 
 interface ProfileModalProps {
@@ -99,7 +104,7 @@ export function ProfileModal({profile, onClose}: ProfileModalProps) {
                       Education
                     </span>
                     <span className="font-medium text-[#10241C]">
-                      {profile.education}
+                      {EDUCATION_LABELS[profile.education] || profile.education}
                       {profile.educationDetails
                         ? ` (${profile.educationDetails})`
                         : ''}
@@ -197,24 +202,26 @@ export function ProfileModal({profile, onClose}: ProfileModalProps) {
               </div>
             </div>
 
-            {/* Footer Actions — Both Contact Numbers (Call + WhatsApp) */}
+            {/* Footer Actions — Call + WhatsApp (0341 & 0308) + Business WhatsApp Only (0342-7314611) */}
             <div className="px-5 sm:px-6 py-4 bg-white border-t border-[#0A2E22]/10 space-y-2.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {BUREAU_CONTACTS.map((c) => (
                   <a
                     key={c.id}
                     href={buildWhatsAppUrlFor(c.whatsappDigits, inquiryMessage)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="min-h-[46px] inline-flex items-center justify-center gap-2 px-4 text-xs sm:text-sm font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] active:scale-[0.98] rounded-xl transition-all whitespace-nowrap tabular-nums"
+                    className="min-h-[46px] inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] active:scale-[0.98] rounded-xl transition-all whitespace-nowrap tabular-nums"
                   >
                     <MessageCircle className="w-4 h-4 text-[#D8B45A] shrink-0" />
-                    WhatsApp ({c.display})
+                    {c.id === 'business'
+                      ? `Business WA (${c.display})`
+                      : `WhatsApp (${c.display})`}
                   </a>
                 ))}
               </div>
               <div className="grid grid-cols-2 gap-2.5">
-                {BUREAU_CONTACTS.map((c) => (
+                {BUREAU_CALL_CONTACTS.map((c) => (
                   <a
                     key={c.id}
                     href={c.tel}

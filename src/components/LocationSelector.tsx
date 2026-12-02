@@ -20,6 +20,224 @@ import {
   getVillagesForExactLocation,
 } from '../data/profiles';
 
+interface SearchableDropdownProps {
+  id: string;
+  label: string;
+  value: string;
+  placeholder: string;
+  searchPlaceholder: string;
+  options: readonly string[];
+  allOptionLabel?: string;
+  disabled?: boolean;
+  disabledText?: string;
+  emptyText?: string;
+  onChange: (value: string) => void;
+  error?: string;
+}
+
+export function SearchableDropdown({
+  id,
+  label,
+  value,
+  placeholder,
+  searchPlaceholder,
+  options,
+  allOptionLabel,
+  disabled = false,
+  disabledText,
+  emptyText = 'No matches found.',
+  onChange,
+  error,
+}: SearchableDropdownProps) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return options;
+    return options.filter((opt) => opt.toLowerCase().includes(q));
+  }, [options, query]);
+
+  useEffect(() => {
+    const onOutside = (event: MouseEvent) => {
+      if (
+        wrapperRef.current &&
+        !wrapperRef.current.contains(event.target as Node)
+      ) {
+        setOpen(false);
+      }
+    };
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onOutside);
+    document.addEventListener('keydown', onEscape);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('keydown', onEscape);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (open && !disabled) {
+      const timer = window.setTimeout(() => {
+        inputRef.current?.focus();
+      }, 35);
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+  }, [open, disabled]);
+
+  useEffect(() => {
+    if (disabled) {
+      setOpen(false);
+      setQuery('');
+    }
+  }, [disabled]);
+
+  const displayValue = disabled
+    ? disabledText || placeholder
+    : value || placeholder;
+
+  const isPlaceholderShown =
+    disabled || !value || (allOptionLabel && value === allOptionLabel);
+
+  return (
+    <div ref={wrapperRef} className="relative">
+      <label
+        htmlFor={id}
+        className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
+      >
+        {label}
+      </label>
+      <button
+        id={id}
+        type="button"
+        disabled={disabled}
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        onClick={() => setOpen((prev) => !prev)}
+        className={`w-full min-h-[46px] px-3.5 py-2.5 text-left text-base sm:text-sm rounded-xl border flex items-center justify-between gap-2 transition-colors ${
+          disabled
+            ? 'bg-[#FAF9F5] border-[#0A2E22]/15 text-[#10241C]/45 opacity-55 cursor-not-allowed'
+            : open
+              ? 'bg-white border-[#0A2E22] ring-2 ring-[#0A2E22]/10 cursor-pointer'
+              : 'bg-[#FAF9F5] border-[#0A2E22]/15 hover:border-[#0A2E22]/40 cursor-pointer'
+        }`}
+      >
+        <span
+          className={`truncate ${
+            isPlaceholderShown
+              ? 'text-[#10241C]/55'
+              : 'text-[#10241C] font-medium'
+          }`}
+        >
+          {displayValue}
+        </span>
+        <ChevronDown
+          className={`w-4 h-4 text-[#0A2E22]/55 shrink-0 transition-transform duration-150 ${
+            open ? 'rotate-180' : ''
+          }`}
+        />
+      </button>
+
+      {open && !disabled && (
+        <div
+          role="listbox"
+          aria-label={label}
+          className="absolute left-0 right-0 top-[calc(100%+6px)] z-40 bg-white border border-[#0A2E22]/20 rounded-xl shadow-[0_18px_40px_-14px_rgba(10,46,34,0.28)] overflow-hidden min-w-[220px]"
+        >
+          <div className="p-2 border-b border-[#0A2E22]/10 bg-[#FAF9F5]">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-[#0A2E22]/50 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                ref={inputRef}
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={searchPlaceholder}
+                className="w-full min-h-[40px] pl-8 pr-7 py-1.5 text-base sm:text-sm bg-white border border-[#0A2E22]/15 rounded-lg text-[#10241C] focus:outline-none focus:border-[#0A2E22]"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-[#10241C]/45 hover:text-[#0A2E22] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="max-h-56 overflow-y-auto divide-y divide-[#0A2E22]/5">
+            {allOptionLabel && (
+              <button
+                type="button"
+                role="option"
+                aria-selected={value === allOptionLabel}
+                onClick={() => {
+                  onChange(allOptionLabel);
+                  setOpen(false);
+                  setQuery('');
+                }}
+                className={`w-full min-h-[42px] px-3.5 py-2 text-left text-sm flex items-center justify-between gap-2 cursor-pointer ${
+                  value === allOptionLabel
+                    ? 'bg-[#0A2E22] text-[#FAF9F5] font-semibold'
+                    : 'text-[#10241C] hover:bg-[#FAF9F5]'
+                }`}
+              >
+                <span>{allOptionLabel}</span>
+                {value === allOptionLabel && (
+                  <Check className="w-4 h-4 text-[#E8C86E] shrink-0" />
+                )}
+              </button>
+            )}
+
+            {filtered.map((opt) => {
+              const selected = value.toLowerCase() === opt.toLowerCase();
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  role="option"
+                  aria-selected={selected}
+                  onClick={() => {
+                    onChange(opt);
+                    setOpen(false);
+                    setQuery('');
+                  }}
+                  className={`w-full min-h-[42px] px-3.5 py-2 text-left text-sm flex items-center justify-between gap-2 cursor-pointer ${
+                    selected
+                      ? 'bg-[#0A2E22] text-[#FAF9F5] font-semibold'
+                      : 'text-[#10241C] hover:bg-[#FAF9F5]'
+                  }`}
+                >
+                  <span className="truncate">{opt}</span>
+                  {selected && (
+                    <Check className="w-4 h-4 text-[#E8C86E] shrink-0" />
+                  )}
+                </button>
+              );
+            })}
+
+            {filtered.length === 0 && (
+              <div className="px-3.5 py-3 text-xs text-[#10241C]/65 text-center">
+                {emptyText}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {error && <p className="mt-1 text-xs text-red-700">{error}</p>}
+    </div>
+  );
+}
+
 interface LocationSelectorProps {
   idPrefix: string;
   district: DistrictName | '';
@@ -155,7 +373,7 @@ export function LocationSelector({
     const candidate = (prefill ?? searchQuery).trim();
     setManualMode(true);
     setDropdownOpen(false);
-    if (candidate && !village.trim()) {
+    if (candidate) {
       onVillageChange(candidate);
     }
     setSearchQuery('');
@@ -170,64 +388,37 @@ export function LocationSelector({
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5 items-start">
-        {/* Step 1: District (Required) */}
-        <div>
-          <label
-            htmlFor={`${idPrefix}-district`}
-            className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
-          >
-            1. District *
-          </label>
-          <select
-            id={`${idPrefix}-district`}
-            value={district}
-            onChange={(e) => handleDistrictSelect(e.target.value)}
-            className="w-full min-h-[46px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl text-[#10241C] focus:outline-none focus:border-[#0A2E22]"
-          >
-            <option value="">Select District...</option>
-            {DISTRICT_VALUES.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </select>
-          {errors?.district && (
-            <p className="mt-1 text-xs text-red-700">{errors.district}</p>
-          )}
-        </div>
+        {/* Step 1: Searchable Punjab District */}
+        <SearchableDropdown
+          id={`${idPrefix}-district`}
+          label="1. District (All Punjab) *"
+          value={district}
+          placeholder="Select Punjab District..."
+          searchPlaceholder="Search any Punjab district..."
+          options={DISTRICT_VALUES}
+          emptyText="No Punjab district matched."
+          onChange={handleDistrictSelect}
+          error={errors?.district}
+        />
 
-        {/* Step 2: Tehsil / City (Required, scoped to selected District) */}
-        <div>
-          <label
-            htmlFor={`${idPrefix}-tehsil`}
-            className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
-          >
-            2. Tehsil / City *
-          </label>
-          <select
-            id={`${idPrefix}-tehsil`}
-            value={tehsil}
-            disabled={stepDisabledTehsil}
-            onChange={(e) => handleTehsilSelect(e.target.value)}
-            className="w-full min-h-[46px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl text-[#10241C] focus:outline-none focus:border-[#0A2E22] disabled:opacity-55 disabled:cursor-not-allowed"
-          >
-            <option value="">
-              {stepDisabledTehsil
-                ? 'Select District first...'
-                : 'Select Tehsil / City...'}
-            </option>
-            {availableTehsils.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-          {errors?.tehsil && (
-            <p className="mt-1 text-xs text-red-700">{errors.tehsil}</p>
-          )}
-        </div>
+        {/* Step 2: Searchable Tehsil scoped to selected District */}
+        <SearchableDropdown
+          id={`${idPrefix}-tehsil`}
+          label="2. Tehsil / City *"
+          value={tehsil}
+          placeholder="Select Tehsil / City..."
+          disabled={stepDisabledTehsil}
+          disabledText="Select District first..."
+          searchPlaceholder={
+            district ? `Search tehsils in ${district}...` : 'Search tehsil...'
+          }
+          options={availableTehsils}
+          emptyText="No tehsil matched in this district."
+          onChange={handleTehsilSelect}
+          error={errors?.tehsil}
+        />
 
-        {/* Step 3: Searchable Village Dropdown + Manual Fallback */}
+        {/* Step 3: Village / Chak — Search + Suggestions + Manual Typing */}
         <div ref={containerRef} className="relative">
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <label
@@ -240,10 +431,28 @@ export function LocationSelector({
             >
               3. Village / Chak *
             </label>
-            {!stepDisabledVillage && availableVillages.length > 0 && !manualMode && (
-              <span className="text-[11px] font-medium text-[#7A1724] tabular-nums">
-                {availableVillages.length} listed
-              </span>
+            {!stepDisabledVillage && (
+              <div className="flex items-center gap-2">
+                {availableVillages.length > 0 && !manualMode && (
+                  <span className="text-[11px] font-medium text-[#7A1724] tabular-nums">
+                    {availableVillages.length} suggestions
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (manualMode) {
+                      setManualMode(false);
+                      setDropdownOpen(true);
+                    } else {
+                      switchToManualMode('');
+                    }
+                  }}
+                  className="text-[11px] font-semibold text-[#0A2E22] hover:text-[#7A1724] underline cursor-pointer"
+                >
+                  {manualMode ? 'Suggestions' : 'Type manually'}
+                </button>
+              </div>
             )}
           </div>
 
@@ -271,7 +480,7 @@ export function LocationSelector({
                 >
                   {stepDisabledVillage
                     ? 'Select Tehsil first...'
-                    : village || `Search or select village in ${tehsil}...`}
+                    : village || `Search, suggest, or type village...`}
                 </span>
                 <ChevronDown
                   className={`w-4 h-4 text-[#0A2E22]/60 shrink-0 transition-transform duration-150 ${
@@ -295,7 +504,7 @@ export function LocationSelector({
                         type="text"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder={`Search village in ${tehsil}...`}
+                        placeholder={`Search or type village in ${tehsil}...`}
                         className="w-full min-h-[42px] pl-9 pr-8 py-2 text-base sm:text-sm bg-white border border-[#0A2E22]/15 rounded-lg text-[#10241C] placeholder:text-[#10241C]/45 focus:outline-none focus:border-[#0A2E22]"
                       />
                       {searchQuery && (
@@ -312,7 +521,7 @@ export function LocationSelector({
                     <p className="mt-1.5 px-1 text-[11px] text-[#10241C]/60 flex items-center gap-1">
                       <MapPin className="w-3 h-3 text-[#7A1724] shrink-0" />
                       <span>
-                        Showing villages for{' '}
+                        Suggestions for{' '}
                         <strong className="text-[#0A2E22]">{tehsil}</strong> ({district})
                       </span>
                     </p>
@@ -347,8 +556,9 @@ export function LocationSelector({
                     ) : (
                       <div className="px-4 py-4 text-center space-y-2">
                         <p className="text-xs text-[#10241C]/70">
-                          No registered village matched &ldquo;{searchQuery}&rdquo; in{' '}
-                          {tehsil}.
+                          {searchQuery.trim()
+                            ? `No suggestion matched "${searchQuery}" in ${tehsil}.`
+                            : `No saved villages yet in ${tehsil}.`}
                         </p>
                         <button
                           type="button"
@@ -356,7 +566,9 @@ export function LocationSelector({
                           className="min-h-[40px] w-full px-3 py-2 text-xs font-semibold text-[#FAF9F5] bg-[#7A1724] hover:bg-[#962231] rounded-lg inline-flex items-center justify-center gap-1.5 cursor-pointer"
                         >
                           <PlusCircle className="w-3.5 h-3.5" />
-                          Use &ldquo;{searchQuery.trim() || 'Manual Entry'}&rdquo;
+                          {searchQuery.trim()
+                            ? `Use & Save "${searchQuery.trim()}"`
+                            : 'Type Village / Chak Manually'}
                         </button>
                       </div>
                     )}
@@ -396,7 +608,7 @@ export function LocationSelector({
                   type="text"
                   value={village}
                   onChange={(e) => onVillageChange(e.target.value)}
-                  placeholder={`Enter Village / Chak in ${tehsil}...`}
+                  placeholder={`Type Village / Chak in ${tehsil}...`}
                   className="w-full min-h-[46px] pl-3.5 pr-9 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22] rounded-xl text-[#10241C] focus:outline-none"
                 />
                 {village && (
@@ -415,7 +627,7 @@ export function LocationSelector({
                   <Sparkles className="w-3 h-3 text-[#B88B28] shrink-0" />
                   {isExactRegisteredMatch
                     ? 'Already in directory'
-                    : `Will save under ${tehsil}`}
+                    : `Saves under ${tehsil}, ${district}`}
                 </span>
                 <button
                   type="button"
@@ -521,7 +733,7 @@ export function VillageFilterDropdown({
         aria-expanded={open}
         aria-haspopup="listbox"
         onClick={() => setOpen((prev) => !prev)}
-        className="w-full min-h-[44px] px-3.5 py-2.5 text-left text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 hover:border-[#0A2E22]/40 rounded-xl text-[#10241C] flex items-center justify-between gap-2 focus:outline-none focus:border-[#0A2E22] cursor-pointer"
+        className="w-full min-h-[46px] px-3.5 py-2.5 text-left text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 hover:border-[#0A2E22]/40 rounded-xl text-[#10241C] flex items-center justify-between gap-2 focus:outline-none focus:border-[#0A2E22] cursor-pointer"
       >
         <span className="truncate">
           {value && value !== 'All Villages' ? value : 'All Villages'}
@@ -621,4 +833,3 @@ export function VillageFilterDropdown({
     </div>
   );
 }
-

@@ -9,8 +9,8 @@ import {
   VillageEntry,
 } from './types/marriage';
 import {
+  BUREAU_CALL_CONTACTS,
   BUREAU_CONTACTS,
-  BUREAU_PHONE_TEL,
   INITIAL_PROFILES,
   buildWhatsAppUrlFor,
 } from './data/profiles';
@@ -83,13 +83,19 @@ export default function App() {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return [];
         const parsed = JSON.parse(raw) as MatrimonialProfile[];
-        return parsed.map((p) => ({
-          ...p,
-          maritalStatus:
-            p.maritalStatus === 'Divorced' || p.maritalStatus === 'Widowed'
-              ? p.maritalStatus
-              : 'Single',
-        }));
+        return parsed.map((p) => {
+          const rawMarital = String(p.maritalStatus || 'Single');
+          const maritalStatus: MatrimonialProfile['maritalStatus'] =
+            rawMarital === 'Divorce' || rawMarital === 'Divorced'
+              ? 'Divorce'
+              : rawMarital === 'Widow/Widower' || rawMarital === 'Widowed'
+                ? 'Widow/Widower'
+                : 'Single';
+          return {
+            ...p,
+            maritalStatus,
+          };
+        });
       } catch {
         return [];
       }
@@ -110,6 +116,8 @@ export default function App() {
     village: 'All Villages',
     ageRange: 'All Ages',
     education: 'All Education',
+    caste: 'All Castes',
+    maritalStatus: 'All Marital Status',
   });
 
   const allProfiles = React.useMemo(() => {
@@ -298,44 +306,86 @@ export default function App() {
           />
 
           {/* Mobile Sticky Bottom Call & WhatsApp Bar */}
+          {waMenuOpen && (
+            <div className="lg:hidden fixed bottom-[58px] inset-x-3 z-40 bg-white border border-[#0A2E22]/15 rounded-2xl shadow-xl p-3 space-y-2">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-xs font-semibold text-[#0A2E22]">
+                  WhatsApp Support (All 3 Lines)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setWaMenuOpen(false)}
+                  aria-label="Close WhatsApp menu"
+                  className="p-1 text-[#10241C]/60 hover:text-[#0A2E22]"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              {BUREAU_CONTACTS.map((c) => (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between gap-2 bg-[#FAF9F5] border border-[#0A2E22]/10 rounded-xl px-3 py-2"
+                >
+                  <div>
+                    <div className="text-[11px] font-medium text-[#10241C]/65">
+                      {c.label}
+                    </div>
+                    <div className="text-xs font-semibold text-[#0A2E22] tabular-nums">
+                      {c.display}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {c.supportsCall && c.tel && (
+                      <a
+                        href={c.tel}
+                        className="px-2.5 py-1.5 text-[11px] font-semibold border border-[#0A2E22]/20 text-[#0A2E22] bg-white rounded-lg inline-flex items-center gap-1"
+                      >
+                        <Phone className="w-3 h-3 text-[#7A1724]" />
+                        Call
+                      </a>
+                    )}
+                    {c.supportsWhatsApp && (
+                      <a
+                        href={buildWhatsAppUrlFor(c.whatsappDigits, defaultWaMsg)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-1.5 text-[11px] font-semibold bg-[#0A2E22] text-[#E8C86E] rounded-lg inline-flex items-center gap-1"
+                      >
+                        <MessageCircle className="w-3 h-3" />
+                        WhatsApp
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
           <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-[54px] bg-[#FAF9F5]/95 backdrop-blur-md border-t border-[#0A2E22]/15 px-3 flex items-center gap-2">
-            <a
-              href={BUREAU_PHONE_TEL}
-              className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[#7A1724] bg-white border border-[#7A1724]/30 active:scale-[0.98] rounded-xl transition-transform whitespace-nowrap tabular-nums"
+            {BUREAU_CALL_CONTACTS.map((c) => (
+              <a
+                key={c.id}
+                href={c.tel}
+                className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1 text-[11px] sm:text-xs font-semibold text-[#7A1724] bg-white border border-[#7A1724]/30 active:scale-[0.98] rounded-xl transition-transform whitespace-nowrap tabular-nums"
+              >
+                <Phone className="w-3 h-3 text-[#7A1724] shrink-0" />
+                <span>{c.display}</span>
+              </a>
+            ))}
+            <button
+              type="button"
+              onClick={() => setWaMenuOpen((prev) => !prev)}
+              className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[#FAF9F5] bg-[#0A2E22] active:scale-[0.98] rounded-xl transition-transform whitespace-nowrap cursor-pointer"
             >
-              <Phone className="w-3.5 h-3.5 text-[#7A1724]" />
-              <span>0341-6313726</span>
-            </a>
-            <a
-              href={buildWhatsAppUrlFor(
-                BUREAU_CONTACTS[0].whatsappDigits,
-                defaultWaMsg
-              )}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[#FAF9F5] bg-[#0A2E22] active:scale-[0.98] rounded-xl transition-transform whitespace-nowrap"
-            >
-              <MessageCircle className="w-3.5 h-3.5 text-[#E8C86E]" />
-              <span>WhatsApp 1</span>
-            </a>
-            <a
-              href={buildWhatsAppUrlFor(
-                BUREAU_CONTACTS[1].whatsappDigits,
-                defaultWaMsg
-              )}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[#0A2E22] bg-[#E8C86E] active:scale-[0.98] rounded-xl transition-transform whitespace-nowrap"
-            >
-              <MessageCircle className="w-3.5 h-3.5 text-[#0A2E22]" />
-              <span>WhatsApp 2</span>
-            </a>
+              <MessageCircle className="w-3.5 h-3.5 text-[#E8C86E] shrink-0" />
+              <span>WhatsApp</span>
+            </button>
           </div>
 
-          {/* Desktop Floating Dual WhatsApp & Call Launcher */}
+          {/* Desktop Floating Call & WhatsApp Launcher */}
           <div className="hidden lg:flex fixed bottom-6 right-6 z-30 flex-col items-end gap-2.5">
             {waMenuOpen && (
-              <div className="bg-white border border-[#0A2E22]/15 rounded-2xl shadow-xl p-3 w-64 space-y-2">
+              <div className="bg-white border border-[#0A2E22]/15 rounded-2xl shadow-xl p-3.5 w-72 space-y-2.5">
                 <div className="text-xs font-semibold text-[#0A2E22] px-1">
                   Call &amp; WhatsApp Lines
                 </div>
@@ -344,21 +394,44 @@ export default function App() {
                     key={c.id}
                     className="flex items-center justify-between gap-2 bg-[#FAF9F5] border border-[#0A2E22]/10 rounded-xl px-3 py-2"
                   >
-                    <a
-                      href={c.tel}
-                      className="text-xs font-semibold text-[#0A2E22] hover:text-[#7A1724] inline-flex items-center gap-1.5 tabular-nums"
-                    >
-                      <Phone className="w-3.5 h-3.5 text-[#7A1724]" />
-                      {c.display}
-                    </a>
-                    <a
-                      href={buildWhatsAppUrlFor(c.whatsappDigits, defaultWaMsg)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-2.5 py-1 text-[11px] font-semibold bg-[#0A2E22] text-[#E8C86E] hover:bg-[#134635] rounded-lg"
-                    >
-                      WhatsApp
-                    </a>
+                    <div>
+                      <div className="text-[10px] font-medium text-[#10241C]/60">
+                        {c.label}
+                      </div>
+                      {c.supportsCall && c.tel ? (
+                        <a
+                          href={c.tel}
+                          className="text-xs font-semibold text-[#0A2E22] hover:text-[#7A1724] inline-flex items-center gap-1.5 tabular-nums"
+                        >
+                          <Phone className="w-3 h-3 text-[#7A1724]" />
+                          {c.display}
+                        </a>
+                      ) : (
+                        <span className="text-xs font-semibold text-[#0A2E22] tabular-nums">
+                          {c.display}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {c.supportsCall && c.tel && (
+                        <a
+                          href={c.tel}
+                          className="px-2 py-1 text-[11px] font-semibold bg-white text-[#0A2E22] border border-[#0A2E22]/20 hover:bg-[#0A2E22]/5 rounded-lg"
+                        >
+                          Call
+                        </a>
+                      )}
+                      {c.supportsWhatsApp && (
+                        <a
+                          href={buildWhatsAppUrlFor(c.whatsappDigits, defaultWaMsg)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-2.5 py-1 text-[11px] font-semibold bg-[#0A2E22] text-[#E8C86E] hover:bg-[#134635] rounded-lg"
+                        >
+                          WhatsApp
+                        </a>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -367,7 +440,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setWaMenuOpen((prev) => !prev)}
-              aria-label="Open Call and WhatsApp numbers 0341-6313726 and 0308-8402832"
+              aria-label="Open Call and WhatsApp numbers 0341-6313726, 0308-8402832, and Business WhatsApp 0342-7314611"
               className="w-13 h-13 rounded-full bg-[#0A2E22] hover:bg-[#7A1724] text-[#E8C86E] border border-[#E8C86E]/55 shadow-lg flex items-center justify-center transition-all duration-150 hover:scale-105 cursor-pointer"
             >
               {waMenuOpen ? (

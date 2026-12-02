@@ -38,42 +38,74 @@ service cloud.firestore {
     }
 
     function isValidMaritalStatus(val) {
-      return val is string && val in ['Single', 'Divorced', 'Widowed'];
+      return val is string && val in ['Single', 'Divorce', 'Widow/Widower', 'Divorced', 'Widowed'];
     }
 
     function isValidEducationLevel(val) {
       return val is string && val in [
+        'Uneducated',
         'Uneducated (ان پڑھ)',
         'Primary',
         'Middle',
         'Matric',
         'Intermediate',
         'Graduate',
-        'Master'
+        'Master',
+        'Islamic Education'
       ];
     }
 
     function isValidDistrict(val) {
       return val is string && val in [
+        'Attock',
+        'Bahawalnagar',
+        'Bahawalpur',
+        'Bhakkar',
+        'Chakwal',
+        'Chiniot',
+        'Dera Ghazi Khan',
         'Faisalabad',
+        'Gujranwala',
+        'Gujrat',
+        'Hafizabad',
+        'Jhang',
+        'Jhelum',
+        'Kasur',
+        'Khanewal',
+        'Khushab',
+        'Kot Addu',
+        'Lahore',
+        'Layyah',
+        'Lodhran',
+        'Mandi Bahauddin',
+        'Mianwali',
+        'Multan',
+        'Murree',
+        'Muzaffargarh',
         'Nankana Sahib',
-        'Sheikhupura'
+        'Narowal',
+        'Okara',
+        'Pakpattan',
+        'Rahim Yar Khan',
+        'Rajanpur',
+        'Rawalpindi',
+        'Sahiwal',
+        'Sargodha',
+        'Sheikhupura',
+        'Sialkot',
+        'Talagang',
+        'Taunsa',
+        'Toba Tek Singh',
+        'Vehari',
+        'Wazirabad'
       ];
     }
 
     function isValidTehsil(val) {
-      return val is string && val in [
-        'Khurrianwala',
-        'Manawala',
-        'Shahkot',
-        'Sangla Hill',
-        'Safdarabad',
-        'Nankana Sahib',
-        'Sheikhupura',
-        'Faisalabad City',
-        'Muridke',
-        'Ferozewala'
-      ];
+      return val is string
+        && val.size() >= 2
+        && val.size() <= 60
+        && val.matches('^[a-zA-Z0-9\\s\\-\\.\\(\\)/]+$');
     }
 
     function isValidRegistrationStatus(val) {
@@ -86,6 +118,12 @@ service cloud.firestore {
 
     function isValidWhatsappNotificationStatus(val) {
       return val is string && val in ['sent', 'partial', 'pending_config', 'failed'];
+    }
+
+    function isValidPhotoDataUrl(val) {
+      return val is string
+        && val.size() <= 150000
+        && val.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$');
     }
 
     function isValidRegistration(data, docId) {
@@ -101,8 +139,9 @@ service cloud.firestore {
           'maritalStatus', 'education', 'educationDetails', 'occupation',
           'monthlyIncome', 'district', 'tehsil', 'village', 'sect',
           'familyDetails', 'partnerPreference', 'guardianPhone', 'whatsappNumber',
-          'guardianEmail', 'verifiedDate', 'status', 'emailNotificationStatus',
-          'whatsappNotificationStatus', 'adminNotes', 'createdAt', 'updatedAt'
+          'guardianEmail', 'photoDataUrl', 'verifiedDate', 'status',
+          'emailNotificationStatus', 'whatsappNotificationStatus', 'adminNotes',
+          'createdAt', 'updatedAt'
         ])
         && data.id is string && data.id == docId && data.id.size() >= 4 && data.id.size() <= 24
         && isValidGender(data.gender)
@@ -125,6 +164,7 @@ service cloud.firestore {
         && data.guardianPhone.matches('^(\\+92|0092|0)?[0-9\\s\\-]{9,18}$')
         && (!('whatsappNumber' in data) || (data.whatsappNumber is string && data.whatsappNumber.size() >= 10 && data.whatsappNumber.size() <= 20 && data.whatsappNumber.matches('^(\\+92|0092|0)?[0-9\\s\\-]{9,18}$')))
         && (!('guardianEmail' in data) || (data.guardianEmail is string && data.guardianEmail.size() <= 120))
+        && (!('photoDataUrl' in data) || isValidPhotoDataUrl(data.photoDataUrl))
         && data.verifiedDate is string && data.verifiedDate.size() >= 2 && data.verifiedDate.size() <= 40
         && isValidRegistrationStatus(data.status)
         && isValidEmailNotificationStatus(data.emailNotificationStatus)

@@ -26,7 +26,7 @@ export function AboutPage({onNavigate}: AboutPageProps) {
           </h1>
           <IslamicDivider dark />
           <p className="max-w-2xl mx-auto text-base text-[#FAF9F5]/80 leading-relaxed">
-            Serving local rural Chaks, villages, and towns across Faisalabad, Nankana Sahib, and Sheikhupura with traditional Punjabi family values and Islamic modesty.
+            Serving all Punjab districts, local rural Chaks, villages, and tehsil towns with traditional Punjabi family values and Islamic modesty.
           </p>
         </div>
       </section>
@@ -147,7 +147,9 @@ export function AboutPage({onNavigate}: AboutPageProps) {
                     rel="noopener noreferrer"
                     className="min-h-[48px] inline-flex items-center justify-center px-5 text-sm font-semibold text-[#0A2E22] border border-[#0A2E22]/25 hover:bg-[#0A2E22]/5 rounded-xl transition-colors tabular-nums"
                   >
-                    WhatsApp {c.display}
+                    {c.id === 'business'
+                      ? `Business WhatsApp: ${c.display}`
+                      : `WhatsApp ${c.display}`}
                   </a>
                 ))}
               </div>

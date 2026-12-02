@@ -16,6 +16,7 @@ import {
   DistrictName,
   EducationLevel,
   EmailNotificationStatus,
+  MaritalStatus,
   MatrimonialProfile,
   ProfileGender,
   RegistrationStatus,
@@ -32,6 +33,7 @@ export interface SubmitRegistrationInput {
   guardianPhone: string;
   whatsappNumber: string;
   guardianEmail?: string;
+  photoDataUrl?: string;
 }
 
 export interface SubmitRegistrationResult {
@@ -78,23 +80,31 @@ function timestampToMs(val: unknown): number {
 }
 
 function normalizeDistrict(val: unknown): DistrictName {
-  const str = String(val || '');
+  const str = String(val || '').trim();
   if ((DISTRICT_VALUES as readonly string[]).includes(str)) {
     return str as DistrictName;
   }
-  return 'Faisalabad';
+  return str || 'Faisalabad';
 }
 
 function normalizeTehsil(val: unknown): TehsilName {
-  const str = String(val || '');
+  const str = String(val || '').trim();
   if ((TEHSIL_VALUES as readonly string[]).includes(str)) {
     return str as TehsilName;
   }
-  return 'Faisalabad City';
+  return str || 'Faisalabad City';
+}
+
+function normalizeMaritalStatus(val: unknown): MaritalStatus {
+  const str = String(val || '').trim();
+  if (str === 'Divorce' || str === 'Divorced') return 'Divorce';
+  if (str === 'Widow/Widower' || str === 'Widowed') return 'Widow/Widower';
+  return 'Single';
 }
 
 function normalizeEducation(val: unknown): EducationLevel {
-  const str = String(val || '');
+  const str = String(val || '').trim();
+  if (str === 'Uneducated (ان پڑھ)') return 'Uneducated';
   if ((EDUCATION_VALUES as readonly string[]).includes(str)) {
     return str as EducationLevel;
   }
@@ -105,11 +115,7 @@ function mapDocToProfile(
   d: Record<string, unknown>,
   docId: string
 ): MatrimonialProfile {
-  const rawMarital = String(d.maritalStatus || 'Single');
-  const maritalStatus: MatrimonialProfile['maritalStatus'] =
-    rawMarital === 'Divorced' || rawMarital === 'Widowed'
-      ? rawMarital
-      : 'Single';
+  const maritalStatus = normalizeMaritalStatus(d.maritalStatus);
 
   const legacyFamily = [d.fatherOccupation, d.siblings, d.residence]
     .filter((v) => typeof v === 'string' && v.trim())
@@ -255,12 +261,21 @@ export function subscribeVillages(
 export async function submitRegistration(
   input: SubmitRegistrationInput
 ): Promise<SubmitRegistrationResult> {
-  const {profile, guardianPhone, whatsappNumber, guardianEmail} = input;
+  const {profile, guardianPhone, whatsappNumber, guardianEmail, photoDataUrl} =
+    input;
   const trimmedPhone = guardianPhone.replace(/\s+/g, ' ').trim().slice(0, 20);
   const trimmedWhatsapp = (whatsappNumber || guardianPhone)
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 20);
+  const safePhotoDataUrl =
+    photoDataUrl &&
+    /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(
+      photoDataUrl
+    ) &&
+    photoDataUrl.length <= 150000
+      ? photoDataUrl
+      : undefined;
 
   let emailDelivered = false;
   let emailNotificationStatus: EmailNotificationStatus = 'pending_config';
@@ -282,6 +297,7 @@ export async function submitRegistration(
         ...(guardianEmail?.trim()
           ? {guardianEmail: guardianEmail.trim()}
           : {}),
+        ...(safePhotoDataUrl ? {photoDataUrl: safePhotoDataUrl} : {}),
       }),
     });
 
@@ -358,6 +374,10 @@ export async function submitRegistration(
     docPayload.guardianEmail = guardianEmail.trim();
   }
 
+  if (safePhotoDataUrl) {
+    docPayload.photoDataUrl = safePhotoDataUrl;
+  }
+
   try {
     await setDoc(doc(db, 'registrations', profile.id), docPayload);
   } catch (error) {
@@ -424,6 +444,13 @@ export function subscribeAllRegistrations(
           guardianPhone: String(d.guardianPhone || ''),
           whatsappNumber: String(d.whatsappNumber || d.guardianPhone || ''),
           guardianEmail: d.guardianEmail ? String(d.guardianEmail) : undefined,
+          photoDataUrl:
+            typeof d.photoDataUrl === 'string' &&
+            /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(
+              d.photoDataUrl
+            )
+              ? d.photoDataUrl
+              : undefined,
           status: (d.status as RegistrationStatus) || 'new',
           emailNotificationStatus:
             (d.emailNotificationStatus as EmailNotificationStatus) ||

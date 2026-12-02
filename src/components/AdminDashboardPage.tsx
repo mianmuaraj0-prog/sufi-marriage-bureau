@@ -1,6 +1,7 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {User, onAuthStateChanged} from 'firebase/auth';
 import {
+  Camera,
   CheckCircle2,
   Globe,
   Loader2,
@@ -25,7 +26,7 @@ import {
   signInWithAdminGoogle,
   signOutAdmin,
 } from '../firebase';
-import {DISTRICT_OPTIONS} from '../data/profiles';
+import {DISTRICT_VALUES, EDUCATION_LABELS} from '../data/profiles';
 import {
   deleteRegistrationRecord,
   publishRegistrationToDirectory,
@@ -34,6 +35,7 @@ import {
   updateRegistrationRecord,
 } from '../services/registrationService';
 import {IslamicDivider} from './IslamicOrnament';
+import {SearchableDropdown} from './LocationSelector';
 
 const STATUS_BADGE: Record<
   RegistrationStatus,
@@ -491,7 +493,7 @@ export function AdminDashboardPage() {
             ))}
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1 lg:max-w-2xl">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3 flex-1 lg:max-w-2xl">
             <div className="relative flex-1">
               <Search className="w-4 h-4 text-[#0A2E22]/45 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -499,28 +501,30 @@ export function AdminDashboardPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search name, tehsil, village/chak, caste, phone..."
-                className="w-full min-h-[42px] pl-10 pr-3.5 py-2 text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
+                className="w-full min-h-[46px] pl-10 pr-3.5 py-2 text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
+              />
+            </div>
+
+            <div className="sm:w-52">
+              <SearchableDropdown
+                id="admin-district-filter"
+                label="District"
+                value={districtFilter}
+                placeholder="All Districts"
+                searchPlaceholder="Search Punjab district..."
+                options={DISTRICT_VALUES}
+                allOptionLabel="All Districts"
+                onChange={setDistrictFilter}
               />
             </div>
 
             <select
-              value={districtFilter}
-              onChange={(e) => setDistrictFilter(e.target.value)}
-              className="min-h-[42px] px-3.5 py-2 text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
-            >
-              {DISTRICT_OPTIONS.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
-
-            <select
+              aria-label="Filter by status"
               value={statusFilter}
               onChange={(e) =>
                 setStatusFilter(e.target.value as 'all' | RegistrationStatus)
               }
-              className="min-h-[42px] px-3.5 py-2 text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
+              className="min-h-[46px] px-3.5 py-2 text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
             >
               <option value="all">All Statuses</option>
               <option value="new">New</option>
@@ -591,8 +595,23 @@ export function AdminDashboardPage() {
                       </span>
                     </div>
 
-                    <div className="font-display text-xl font-semibold mt-1.5">
-                      {item.displayName}
+                    <div className="flex items-center justify-between gap-2 mt-1.5">
+                      <div className="font-display text-xl font-semibold">
+                        {item.displayName}
+                      </div>
+                      {item.photoDataUrl && (
+                        <span
+                          title="Private candidate photo attached"
+                          className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md shrink-0 ${
+                            isSelected
+                              ? 'bg-white/15 text-[#E8C86E]'
+                              : 'bg-[#0A2E22]/8 text-[#0A2E22]'
+                          }`}
+                        >
+                          <Camera className="w-3 h-3" />
+                          Photo
+                        </span>
+                      )}
                     </div>
                     <div
                       className={`text-xs mt-1 ${
@@ -680,23 +699,35 @@ export function AdminDashboardPage() {
                 </div>
 
                 <div className="p-6 space-y-6">
-                  {/* Confidential Applicant Contact Box */}
+                  {/* Confidential Applicant Contact Box & Private Photo */}
                   <div className="rounded-xl bg-[#0A2E22] text-[#FAF9F5] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-1">
-                      <div className="text-[11px] uppercase tracking-wider text-[#E8C86E] font-semibold">
-                        Confidential Contact Details
-                      </div>
-                      <div className="text-sm sm:text-base font-semibold tabular-nums">
-                        Phone: {selectedSubmission.guardianPhone}
-                      </div>
-                      <div className="text-sm sm:text-base font-semibold text-[#E8C86E] tabular-nums">
-                        WhatsApp: {selectedSubmission.whatsappNumber}
-                      </div>
-                      {selectedSubmission.guardianEmail && (
-                        <div className="text-xs text-[#FAF9F5]/80">
-                          Email: {selectedSubmission.guardianEmail}
+                    <div className="flex items-start gap-4">
+                      {selectedSubmission.photoDataUrl &&
+                        /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(
+                          selectedSubmission.photoDataUrl
+                        ) && (
+                          <img
+                            src={selectedSubmission.photoDataUrl}
+                            alt={`${selectedSubmission.displayName} private verification photo`}
+                            className="w-20 h-20 rounded-xl object-cover border-2 border-[#E8C86E]/60 bg-white shrink-0"
+                          />
+                        )}
+                      <div className="space-y-1">
+                        <div className="text-[11px] uppercase tracking-wider text-[#E8C86E] font-semibold">
+                          Confidential Contact Details
                         </div>
-                      )}
+                        <div className="text-sm sm:text-base font-semibold tabular-nums">
+                          Phone: {selectedSubmission.guardianPhone}
+                        </div>
+                        <div className="text-sm sm:text-base font-semibold text-[#E8C86E] tabular-nums">
+                          WhatsApp: {selectedSubmission.whatsappNumber}
+                        </div>
+                        {selectedSubmission.guardianEmail && (
+                          <div className="text-xs text-[#FAF9F5]/80">
+                            Email: {selectedSubmission.guardianEmail}
+                          </div>
+                        )}
+                      </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
@@ -765,7 +796,8 @@ export function AdminDashboardPage() {
                     <div>
                       <dt className="text-xs text-[#10241C]/55">Education</dt>
                       <dd className="font-medium text-[#0A2E22]">
-                        {selectedSubmission.education}
+                        {EDUCATION_LABELS[selectedSubmission.education] ||
+                          selectedSubmission.education}
                         {selectedSubmission.educationDetails
                           ? ` (${selectedSubmission.educationDetails})`
                           : ''}

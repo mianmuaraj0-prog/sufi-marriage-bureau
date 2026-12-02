@@ -13,7 +13,7 @@ const isProduction = process.env.NODE_ENV === 'production';
 
 async function startServer() {
   const app = express();
-  app.use(express.json({limit: '64kb'}));
+  app.use(express.json({limit: '256kb'}));
 
   app.get('/api/health', (_req, res) => {
     res.json({

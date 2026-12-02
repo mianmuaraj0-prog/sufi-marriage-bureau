@@ -48,31 +48,41 @@ export function ContactPage() {
                       className="rounded-xl border border-[#0A2E22]/10 bg-[#FAF9F5] p-3.5 space-y-2.5"
                     >
                       <div className="text-xs font-semibold text-[#B88B28]">
-                        Official Line {idx + 1} · Call + WhatsApp
+                        {c.supportsCall
+                          ? `Official Line ${idx + 1} · Call + WhatsApp`
+                          : 'Business WhatsApp · WhatsApp Only'}
                       </div>
                       <div className="text-lg font-semibold text-[#0A2E22] tabular-nums">
                         {c.display}
                       </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <a
-                          href={c.tel}
-                          className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold text-[#0A2E22] bg-white border border-[#0A2E22]/20 hover:bg-[#0A2E22]/5 rounded-lg"
-                        >
-                          <Phone className="w-3.5 h-3.5 text-[#7A1724]" />
-                          Call Now
-                        </a>
-                        <a
-                          href={buildWhatsAppUrlFor(
-                            c.whatsappDigits,
-                            'Assalam-o-Alaikum, I would like to connect with Sufi Marriage Bureau.'
-                          )}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] rounded-lg"
-                        >
-                          <MessageCircle className="w-3.5 h-3.5 text-[#D8B45A]" />
-                          WhatsApp
-                        </a>
+                      <div
+                        className={`grid gap-2 ${
+                          c.supportsCall && c.tel ? 'grid-cols-2' : 'grid-cols-1'
+                        }`}
+                      >
+                        {c.supportsCall && c.tel && (
+                          <a
+                            href={c.tel}
+                            className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold text-[#0A2E22] bg-white border border-[#0A2E22]/20 hover:bg-[#0A2E22]/5 rounded-lg"
+                          >
+                            <Phone className="w-3.5 h-3.5 text-[#7A1724]" />
+                            Call Now
+                          </a>
+                        )}
+                        {c.supportsWhatsApp && (
+                          <a
+                            href={buildWhatsAppUrlFor(
+                              c.whatsappDigits,
+                              'Assalam-o-Alaikum, I would like to connect with Sufi Marriage Bureau.'
+                            )}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] rounded-lg"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5 text-[#D8B45A]" />
+                            {c.supportsCall ? 'WhatsApp' : 'WhatsApp Only'}
+                          </a>
+                        )}
                       </div>
                     </div>
                   ))}

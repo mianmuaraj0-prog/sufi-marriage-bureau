@@ -1,26 +1,34 @@
 import React, {useState} from 'react';
 import {
   AlertCircle,
+  Camera,
   CheckCircle2,
   Loader2,
   ShieldCheck,
+  X,
 } from 'lucide-react';
 import {
   DistrictName,
   EducationLevel,
+  MaritalStatus,
   MatrimonialProfile,
   PageId,
   ProfileGender,
   TehsilName,
   VillageEntry,
 } from '../types/marriage';
-import {EDUCATION_VALUES} from '../data/profiles';
+import {
+  EDUCATION_LABELS,
+  EDUCATION_VALUES,
+  MARITAL_STATUS_VALUES,
+} from '../data/profiles';
 import {
   SubmitRegistrationResult,
   generateUniqueRegistrationId,
   submitRegistration,
 } from '../services/registrationService';
 import {LocationSelector} from './LocationSelector';
+import {compressCandidatePhoto} from '../utils/imageCompression';
 
 interface RegistrationFormCardProps {
   profiles?: MatrimonialProfile[];
@@ -36,7 +44,7 @@ interface FormState {
   caste: string;
   age: string;
   height: string;
-  maritalStatus: 'Single' | 'Divorced' | 'Widowed';
+  maritalStatus: MaritalStatus;
   education: EducationLevel;
   educationDetails: string;
   occupation: string;
@@ -50,6 +58,7 @@ interface FormState {
   guardianPhone: string;
   whatsappNumber: string;
   guardianEmail: string;
+  photoDataUrl: string;
   consent: boolean;
 }
 
@@ -73,6 +82,7 @@ const INITIAL_FORM: FormState = {
   guardianPhone: '',
   whatsappNumber: '',
   guardianEmail: '',
+  photoDataUrl: '',
   consent: false,
 };
 
@@ -85,6 +95,8 @@ export function RegistrationFormCard({
 }: RegistrationFormCardProps) {
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
   const [sameWhatsappAsPhone, setSameWhatsappAsPhone] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -92,14 +104,35 @@ export function RegistrationFormCard({
     profile: MatrimonialProfile;
     guardianPhone: string;
     whatsappNumber: string;
+    hasPhoto: boolean;
     result: SubmitRegistrationResult;
   } | null>(null);
+
+  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPhotoBusy(true);
+    setPhotoError(null);
+    try {
+      const dataUrl = await compressCandidatePhoto(file);
+      setForm((prev) => ({...prev, photoDataUrl: dataUrl}));
+    } catch (err) {
+      setPhotoError(
+        err instanceof Error
+          ? err.message
+          : 'Could not process the selected photo.'
+      );
+    } finally {
+      setPhotoBusy(false);
+      e.target.value = '';
+    }
+  };
 
   const validate = (): Record<string, string> => {
     const nextErrors: Record<string, string> = {};
     if (form.fullName.trim().length < 2) {
       nextErrors.fullName =
-        'Please enter candidate name (at least 2 characters).';
+        'Please enter full name (at least 2 characters).';
     }
     if (!form.caste.trim()) {
       nextErrors.caste = 'Please enter caste / biradri.';
@@ -133,7 +166,7 @@ export function RegistrationFormCard({
     }
     if (form.partnerPreference.trim().length < 2) {
       nextErrors.partnerPreference =
-        'Describe desired partner expectations (at least 2 characters).';
+        'Describe partner requirements (at least 2 characters).';
     }
     const normalizedPhone = form.guardianPhone.replace(/\s+/g, ' ').trim();
     const cleanPhone = normalizedPhone.replace(/[\s-]/g, '');
@@ -145,7 +178,7 @@ export function RegistrationFormCard({
       normalizedPhone.length > 20
     ) {
       nextErrors.guardianPhone =
-        'Enter a valid Phone Number (e.g. 0341-6313726).';
+        'Enter a valid Contact Number (e.g. 0341-6313726).';
     }
     const normalizedWa = form.whatsappNumber.replace(/\s+/g, ' ').trim();
     const cleanWa = normalizedWa.replace(/[\s-]/g, '');
@@ -210,7 +243,7 @@ export function RegistrationFormCard({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmitting || photoBusy) return;
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
       scrollToFirstError(validationErrors);
@@ -259,6 +292,7 @@ export function RegistrationFormCard({
         guardianPhone: normalizedPhone,
         whatsappNumber: normalizedWhatsapp,
         guardianEmail: form.guardianEmail.trim() || undefined,
+        photoDataUrl: form.photoDataUrl || undefined,
       });
 
       onRegisterProfile(newProfile);
@@ -266,6 +300,7 @@ export function RegistrationFormCard({
         profile: newProfile,
         guardianPhone: normalizedPhone,
         whatsappNumber: normalizedWhatsapp,
+        hasPhoto: Boolean(form.photoDataUrl),
         result,
       });
     } catch (err) {
@@ -283,6 +318,7 @@ export function RegistrationFormCard({
       profile: submittedProfile,
       guardianPhone,
       whatsappNumber,
+      hasPhoto,
     } = submittedData;
 
     return (
@@ -294,7 +330,7 @@ export function RegistrationFormCard({
           جزاکم اللہ خیراً — آپ کی رجسٹریشن کامیابی سے موصول ہو گئی ہے
         </p>
         <h3 className="font-display text-2xl sm:text-3xl font-semibold text-[#0A2E22] mt-2 text-balance">
-          Your registration has been submitted successfully. Our team will contact you soon.
+          Registration submitted successfully. Our team will contact you soon.
         </h3>
 
         <div className="mt-6 max-w-md mx-auto rounded-2xl border border-[#0A2E22]/15 bg-[#FAF9F5] p-5 text-left space-y-2.5 text-sm">
@@ -307,7 +343,7 @@ export function RegistrationFormCard({
             </span>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[#10241C]/65">Name</span>
+            <span className="text-[#10241C]/65">Full Name</span>
             <span className="font-semibold text-[#0A2E22]">
               {submittedProfile.displayName} ({submittedProfile.age} yrs)
             </span>
@@ -315,7 +351,8 @@ export function RegistrationFormCard({
           <div className="flex items-center justify-between gap-2">
             <span className="text-[#10241C]/65">Education</span>
             <span className="font-medium text-[#0A2E22] text-right">
-              {submittedProfile.education}
+              {EDUCATION_LABELS[submittedProfile.education] ||
+                submittedProfile.education}
             </span>
           </div>
           <div className="flex items-center justify-between gap-2">
@@ -326,7 +363,7 @@ export function RegistrationFormCard({
             </span>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[#10241C]/65">Phone Number</span>
+            <span className="text-[#10241C]/65">Contact Number</span>
             <span className="font-medium text-[#0A2E22] tabular-nums">
               {guardianPhone}
             </span>
@@ -337,6 +374,14 @@ export function RegistrationFormCard({
               {whatsappNumber}
             </span>
           </div>
+          {hasPhoto && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[#10241C]/65">Private Photo</span>
+              <span className="font-medium text-[#0A2E22]">
+                Saved privately for admin verification
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="mt-6 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-3">
@@ -354,6 +399,7 @@ export function RegistrationFormCard({
             onClick={() => {
               setSubmittedData(null);
               setSameWhatsappAsPhone(false);
+              setPhotoError(null);
               setErrors({});
               setForm(INITIAL_FORM);
             }}
@@ -372,10 +418,10 @@ export function RegistrationFormCard({
       noValidate
       className="bg-white border border-[#0A2E22]/15 rounded-2xl p-5 sm:p-10 space-y-7 sm:space-y-8"
     >
-      {/* Profile For Toggle */}
+      {/* Gender Toggle */}
       <div>
         <span className="block text-sm font-semibold text-[#0A2E22] mb-3">
-          Registering Profile For
+          Gender (Registering Profile For) *
         </span>
         <div className="grid grid-cols-2 gap-3 max-w-md">
           <button
@@ -414,7 +460,7 @@ export function RegistrationFormCard({
               htmlFor={`${idPrefix}-name`}
               className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
             >
-              Candidate Name / Initials *
+              Full Name *
             </label>
             <input
               id={`${idPrefix}-name`}
@@ -500,7 +546,7 @@ export function RegistrationFormCard({
                 htmlFor={`${idPrefix}-marital`}
                 className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
               >
-                Marital Status
+                Marital Status *
               </label>
               <select
                 id={`${idPrefix}-marital`}
@@ -508,14 +554,16 @@ export function RegistrationFormCard({
                 onChange={(e) =>
                   setForm({
                     ...form,
-                    maritalStatus: e.target.value as FormState['maritalStatus'],
+                    maritalStatus: e.target.value as MaritalStatus,
                   })
                 }
                 className="w-full min-h-[46px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
               >
-                <option value="Single">Single</option>
-                <option value="Divorced">Divorced</option>
-                <option value="Widowed">Widowed</option>
+                {MARITAL_STATUS_VALUES.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -570,7 +618,7 @@ export function RegistrationFormCard({
             >
               {EDUCATION_VALUES.map((edu) => (
                 <option key={edu} value={edu}>
-                  {edu}
+                  {EDUCATION_LABELS[edu]}
                 </option>
               ))}
             </select>
@@ -590,7 +638,7 @@ export function RegistrationFormCard({
               onChange={(e) =>
                 setForm({...form, educationDetails: e.target.value})
               }
-              placeholder="e.g. BA, B.Sc, Hifz-ul-Quran, or leave blank"
+              placeholder="e.g. BA, B.Sc, Dars-e-Nizami, Hifz, or leave blank"
               className="w-full min-h-[46px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
             />
           </div>
@@ -607,7 +655,7 @@ export function RegistrationFormCard({
               type="text"
               value={form.occupation}
               onChange={(e) => setForm({...form, occupation: e.target.value})}
-              placeholder="e.g. Zamindara, Factory Job, Shopkeeper, Teacher, Homemaker"
+              placeholder="e.g. Zamindara, Business, Govt Job, Teacher, Homemaker"
               className="w-full min-h-[46px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
             />
             {errors.occupation && (
@@ -641,14 +689,14 @@ export function RegistrationFormCard({
         </div>
       </div>
 
-      {/* Section 3: Smart Cascading Location (District -> Tehsil -> Searchable Village) */}
+      {/* Section 3: Smart Punjab Cascading Location (District -> Tehsil -> Village/Chak) */}
       <div className="pt-6 border-t border-[#0A2E22]/10">
         <div className="mb-4">
           <h3 className="font-display text-2xl font-semibold text-[#0A2E22]">
-            03. Local Address (District → Tehsil → Village)
+            03. Location in Punjab (District → Tehsil → Village/Chak)
           </h3>
           <p className="text-xs text-[#10241C]/65 mt-1">
-            Select District first, then Tehsil/City, then choose your village from the searchable list or enter a new village to save it automatically.
+            Search any Punjab District first, then pick your Tehsil, then search suggested villages or type your village/chak manually to save it for future matches.
           </p>
         </div>
         <LocationSelector
@@ -687,10 +735,10 @@ export function RegistrationFormCard({
         />
       </div>
 
-      {/* Section 4: Family Details, Expectations & Guardian Contact */}
+      {/* Section 4: Family Details, Partner Requirements, Contacts & Private Photo */}
       <div className="pt-6 border-t border-[#0A2E22]/10">
         <h3 className="font-display text-2xl font-semibold text-[#0A2E22] mb-4">
-          04. Family Details &amp; Guardian Contact
+          04. Family Details, Partner Requirements &amp; Photo
         </h3>
         <div className="space-y-4 sm:space-y-5">
           <div>
@@ -722,7 +770,7 @@ export function RegistrationFormCard({
               htmlFor={`${idPrefix}-preference`}
               className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
             >
-              Partner &amp; Family Expectations *
+              Partner Requirements *
             </label>
             <textarea
               id={`${idPrefix}-preference`}
@@ -747,7 +795,7 @@ export function RegistrationFormCard({
                 htmlFor={`${idPrefix}-phone`}
                 className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
               >
-                Phone Number (Private) *
+                Contact Number (Private) *
               </label>
               <input
                 id={`${idPrefix}-phone`}
@@ -798,7 +846,7 @@ export function RegistrationFormCard({
                     }}
                     className="h-3.5 w-3.5 accent-[#7A1724]"
                   />
-                  <span>Same as Phone</span>
+                  <span>Same as Contact</span>
                 </label>
               </div>
               <input
@@ -826,7 +874,7 @@ export function RegistrationFormCard({
                 htmlFor={`${idPrefix}-email`}
                 className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
               >
-                Guardian Email (Optional, Private)
+                Email (Optional, Private)
               </label>
               <input
                 id={`${idPrefix}-email`}
@@ -845,6 +893,84 @@ export function RegistrationFormCard({
                 </p>
               )}
             </div>
+          </div>
+
+          {/* Photo Upload (Private — Strictly for Admin Review & Email Only) */}
+          <div className="rounded-xl border border-[#0A2E22]/15 bg-[#FAF9F5] p-4 sm:p-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <label
+                  htmlFor={`${idPrefix}-photo`}
+                  className="block text-xs sm:text-sm font-semibold text-[#0A2E22]"
+                >
+                  Photo Upload (Optional · Private for Matchmaker Verification Only)
+                </label>
+                <p className="text-xs text-[#10241C]/65 mt-1">
+                  Photos are strictly confidential—never published publicly on the website. JPG, PNG, or WEBP accepted.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3 shrink-0">
+                {form.photoDataUrl ? (
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={form.photoDataUrl}
+                      alt="Uploaded candidate preview"
+                      className="w-14 h-14 rounded-xl object-cover border border-[#0A2E22]/20 bg-white"
+                    />
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        htmlFor={`${idPrefix}-photo`}
+                        className="text-xs font-semibold text-[#0A2E22] hover:underline cursor-pointer"
+                      >
+                        Change Photo
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setForm((prev) => ({...prev, photoDataUrl: ''}));
+                          setPhotoError(null);
+                        }}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#7A1724] hover:underline cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <label
+                    htmlFor={`${idPrefix}-photo`}
+                    className={`min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-[#0A2E22] bg-white border border-[#0A2E22]/25 hover:bg-[#0A2E22]/5 rounded-xl transition-colors cursor-pointer ${
+                      photoBusy ? 'opacity-60 pointer-events-none' : ''
+                    }`}
+                  >
+                    {photoBusy ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        Preparing...
+                      </>
+                    ) : (
+                      <>
+                        <Camera className="w-4 h-4 text-[#7A1724]" />
+                        Upload Photo
+                      </>
+                    )}
+                  </label>
+                )}
+                <input
+                  id={`${idPrefix}-photo`}
+                  type="file"
+                  accept="image/jpeg,image/jpg,image/png,image/webp"
+                  onChange={handlePhotoSelect}
+                  className="sr-only"
+                />
+              </div>
+            </div>
+
+            {photoError && (
+              <p className="mt-2 text-xs text-red-700">{photoError}</p>
+            )}
           </div>
         </div>
       </div>
@@ -889,11 +1015,11 @@ export function RegistrationFormCard({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-2 text-xs text-[#10241C]/65">
             <ShieldCheck className="w-4 h-4 text-[#0A2E22] shrink-0" />
-            <span>Private numbers are never published online.</span>
+            <span>Private numbers &amp; photos are never published online.</span>
           </div>
           <button
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || photoBusy}
             className="w-full sm:w-auto min-h-[50px] px-8 inline-flex items-center justify-center gap-2 text-base font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] disabled:opacity-60 active:scale-[0.98] rounded-xl transition-all duration-150 cursor-pointer whitespace-nowrap"
           >
             {isSubmitting ? (
