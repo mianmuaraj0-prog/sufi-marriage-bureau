@@ -1,4 +1,8 @@
 import nodemailer from 'nodemailer';
+import {
+  WhatsAppDispatchSummary,
+  sendBureauWhatsAppNotifications,
+} from './notifyWhatsApp';
 
 export interface RegistrationNotificationPayload {
   id: string;
@@ -19,6 +23,7 @@ export interface RegistrationNotificationPayload {
   familyDetails: string;
   partnerPreference: string;
   guardianPhone: string;
+  whatsappNumber: string;
   guardianEmail?: string;
 }
 
@@ -90,6 +95,7 @@ export function validateNotificationPayload(
   const familyDetails = cleanField(obj.familyDetails, 400);
   const partnerPreference = cleanField(obj.partnerPreference, 600);
   const guardianPhone = cleanField(obj.guardianPhone, 20);
+  const rawWhatsapp = cleanField(obj.whatsappNumber, 20) || guardianPhone;
   const guardianEmail = cleanField(obj.guardianEmail, 120);
 
   if (
@@ -109,7 +115,8 @@ export function validateNotificationPayload(
     !village ||
     familyDetails.length < 2 ||
     partnerPreference.length < 2 ||
-    !/^(\+92|0092|0)?[0-9\s-]{9,18}$/.test(guardianPhone)
+    !/^(\+92|0092|0)?[0-9\s-]{9,18}$/.test(guardianPhone) ||
+    !/^(\+92|0092|0)?[0-9\s-]{9,18}$/.test(rawWhatsapp)
   ) {
     return null;
   }
@@ -133,6 +140,7 @@ export function validateNotificationPayload(
     familyDetails,
     partnerPreference,
     guardianPhone,
+    whatsappNumber: rawWhatsapp,
     ...(guardianEmail ? {guardianEmail} : {}),
   };
 }
@@ -153,7 +161,7 @@ export async function sendRegistrationNotificationEmail(
   const recipientEmail =
     process.env.ADMIN_NOTIFICATION_EMAIL?.trim() || DEFAULT_ADMIN_EMAIL;
   const genderLabel = payload.gender === 'bride' ? 'Bride Profile' : 'Groom Profile';
-  const waDigits = toWhatsAppDigits(payload.guardianPhone);
+  const waDigits = toWhatsAppDigits(payload.whatsappNumber);
   const replyWaText = encodeURIComponent(
     `Assalam-o-Alaikum, this is Sufi Marriage Bureau regarding your registered profile ${payload.id} (${payload.displayName}).`
   );
@@ -164,9 +172,9 @@ export async function sendRegistrationNotificationEmail(
   const textBody = [
     `Sufi Marriage Bureau — New Registration Alert`,
     `================================================`,
-    `Dossier Code: ${payload.id}`,
+    `Registration ID: ${payload.id}`,
     `Category: ${genderLabel}`,
-    `Candidate Name: ${payload.displayName}`,
+    `Name: ${payload.displayName}`,
     `Caste / Sect: ${payload.caste} (${payload.sect})`,
     `Age / Height: ${payload.age} yrs | ${payload.height}`,
     `Marital Status: ${payload.maritalStatus}`,
@@ -177,12 +185,13 @@ export async function sendRegistrationNotificationEmail(
     `Tehsil / City: ${payload.tehsil}`,
     `Village / Chak: ${payload.village}`,
     `Family Details: ${payload.familyDetails}`,
-    `Partner Expectations: ${payload.partnerPreference}`,
+    `Partner Preferences: ${payload.partnerPreference}`,
     ``,
-    `Confidential Guardian Contact:`,
-    `Mobile / WhatsApp: ${payload.guardianPhone}`,
+    `Confidential Contact Details:`,
+    `Phone Number: ${payload.guardianPhone}`,
+    `WhatsApp Number: ${payload.whatsappNumber}`,
     ...(payload.guardianEmail ? [`Email: ${payload.guardianEmail}`] : []),
-    `Message Guardian on WhatsApp: ${replyWaUrl}`,
+    `Message Applicant on WhatsApp: ${replyWaUrl}`,
   ].join('\n');
 
   const htmlBody = `
@@ -193,8 +202,8 @@ export async function sendRegistrationNotificationEmail(
     </div>
     <div style="padding: 24px 28px; color: #10241C; font-size: 14px; line-height: 1.6;">
       <table style="width: 100%; border-collapse: collapse;">
-        <tr><td style="padding: 6px 0; color: #556; width: 170px;"><strong>Dossier ID</strong></td><td>${escapeHtml(payload.id)}</td></tr>
-        <tr><td style="padding: 6px 0; color: #556;"><strong>Candidate Name</strong></td><td>${escapeHtml(payload.displayName)}</td></tr>
+        <tr><td style="padding: 6px 0; color: #556; width: 170px;"><strong>Registration ID</strong></td><td>${escapeHtml(payload.id)}</td></tr>
+        <tr><td style="padding: 6px 0; color: #556;"><strong>Name</strong></td><td>${escapeHtml(payload.displayName)}</td></tr>
         <tr><td style="padding: 6px 0; color: #556;"><strong>Caste &amp; Sect</strong></td><td>${escapeHtml(payload.caste)} (${escapeHtml(payload.sect)})</td></tr>
         <tr><td style="padding: 6px 0; color: #556;"><strong>Age &amp; Height</strong></td><td>${escapeHtml(payload.age)} years | ${escapeHtml(payload.height)}</td></tr>
         <tr><td style="padding: 6px 0; color: #556;"><strong>Marital Status</strong></td><td>${escapeHtml(payload.maritalStatus)}</td></tr>
@@ -212,16 +221,17 @@ export async function sendRegistrationNotificationEmail(
       </div>
 
       <div style="margin-top: 12px; padding: 14px; background: #FFFFFF; border: 1px solid #E5E0D0; border-radius: 8px;">
-        <strong style="display: block; margin-bottom: 4px; color: #0A2E22;">Partner &amp; Family Expectations</strong>
+        <strong style="display: block; margin-bottom: 4px; color: #0A2E22;">Partner Preferences</strong>
         <span>${escapeHtml(payload.partnerPreference)}</span>
       </div>
 
       <div style="margin-top: 16px; padding: 16px; background: #0A2E22; color: #FAF9F5; border-radius: 8px;">
-        <p style="margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #E8C86E;">Confidential Guardian Contact</p>
-        <p style="margin: 0; font-size: 16px; font-weight: bold;">Mobile / WhatsApp: ${escapeHtml(payload.guardianPhone)}</p>
+        <p style="margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #E8C86E;">Confidential Applicant Contact</p>
+        <p style="margin: 0; font-size: 15px; font-weight: bold;">Phone Number: ${escapeHtml(payload.guardianPhone)}</p>
+        <p style="margin: 4px 0 0; font-size: 15px; font-weight: bold;">WhatsApp Number: ${escapeHtml(payload.whatsappNumber)}</p>
         ${payload.guardianEmail ? `<p style="margin: 4px 0 0; font-size: 13px;">Email: ${escapeHtml(payload.guardianEmail)}</p>` : ''}
         <p style="margin: 14px 0 0;">
-          <a href="${escapeHtml(replyWaUrl)}" style="display: inline-block; background: #E8C86E; color: #071D15; padding: 10px 16px; border-radius: 6px; text-decoration: none; font-weight: bold;">Message Guardian on WhatsApp</a>
+          <a href="${escapeHtml(replyWaUrl)}" style="display: inline-block; background: #E8C86E; color: #071D15; padding: 10px 16px; border-radius: 6px; text-decoration: none; font-weight: bold;">Message on WhatsApp</a>
         </p>
       </div>
     </div>
@@ -314,5 +324,60 @@ export async function sendRegistrationNotificationEmail(
     delivered: false,
     reason: 'email_not_configured',
     message: 'Email transport credentials are not configured on the server.',
+  };
+}
+
+export interface CombinedBureauNotificationResult {
+  ok: boolean;
+  delivered: boolean;
+  provider?: 'smtp' | 'resend';
+  reason?: 'email_not_configured' | 'delivery_failed' | 'invalid_payload';
+  message?: string;
+  emailDelivered: boolean;
+  emailStatus: 'sent' | 'pending_config' | 'failed';
+  whatsapp: WhatsAppDispatchSummary;
+}
+
+export async function dispatchBureauRegistrationNotifications(
+  rawPayload: unknown
+): Promise<CombinedBureauNotificationResult> {
+  const payload = validateNotificationPayload(rawPayload);
+  if (!payload) {
+    return {
+      ok: false,
+      delivered: false,
+      reason: 'invalid_payload',
+      message: 'Invalid registration details supplied.',
+      emailDelivered: false,
+      emailStatus: 'failed',
+      whatsapp: {
+        configured: false,
+        status: 'failed',
+        deliveredCount: 0,
+        recipients: [],
+      },
+    };
+  }
+
+  const [emailResult, whatsappResult] = await Promise.all([
+    sendRegistrationNotificationEmail(payload),
+    sendBureauWhatsAppNotifications(payload),
+  ]);
+
+  const emailStatus: 'sent' | 'pending_config' | 'failed' = emailResult.delivered
+    ? 'sent'
+    : emailResult.reason === 'email_not_configured'
+      ? 'pending_config'
+      : 'failed';
+
+  return {
+    ok: true,
+    delivered: emailResult.delivered,
+    ...(emailResult.provider ? {provider: emailResult.provider} : {}),
+    ...(emailResult.reason ? {reason: emailResult.reason} : {}),
+    ...(emailResult.message ? {message: emailResult.message} : {}),
+    emailDelivered: emailResult.delivered,
+    emailStatus,
+    whatsapp: whatsappResult,
   };
 }

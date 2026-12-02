@@ -10,6 +10,11 @@ export type PageId =
 
 export type RegistrationStatus = 'new' | 'reviewed' | 'approved' | 'archived';
 export type EmailNotificationStatus = 'sent' | 'pending_config' | 'failed';
+export type WhatsappNotificationStatus =
+  | 'sent'
+  | 'partial'
+  | 'pending_config'
+  | 'failed';
 export type ProfileGender = 'bride' | 'groom';
 
 export type EducationLevel =
@@ -59,9 +64,11 @@ export interface MatrimonialProfile {
 
 export interface RegistrationSubmission extends MatrimonialProfile {
   guardianPhone: string;
+  whatsappNumber: string;
   guardianEmail?: string;
   status: RegistrationStatus;
   emailNotificationStatus: EmailNotificationStatus;
+  whatsappNotificationStatus?: WhatsappNotificationStatus;
   adminNotes?: string;
   createdAtMs: number;
   updatedAtMs: number;

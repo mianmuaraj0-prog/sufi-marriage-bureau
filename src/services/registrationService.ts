@@ -17,10 +17,12 @@ import {
   EducationLevel,
   EmailNotificationStatus,
   MatrimonialProfile,
+  ProfileGender,
   RegistrationStatus,
   RegistrationSubmission,
   TehsilName,
   VillageEntry,
+  WhatsappNotificationStatus,
 } from '../types/marriage';
 import {OperationType, db, handleFirestoreError} from '../firebase';
 import {DISTRICT_VALUES, EDUCATION_VALUES, TEHSIL_VALUES} from '../data/profiles';
@@ -28,13 +30,36 @@ import {DISTRICT_VALUES, EDUCATION_VALUES, TEHSIL_VALUES} from '../data/profiles
 export interface SubmitRegistrationInput {
   profile: MatrimonialProfile;
   guardianPhone: string;
+  whatsappNumber: string;
   guardianEmail?: string;
 }
 
 export interface SubmitRegistrationResult {
   emailDelivered: boolean;
   emailNotificationStatus: EmailNotificationStatus;
+  whatsappNotificationStatus: WhatsappNotificationStatus;
+  whatsappDeliveredCount: number;
   emailReason?: string;
+}
+
+export function generateUniqueRegistrationId(gender: ProfileGender): string {
+  const prefix = gender === 'bride' ? 'SMB-B' : 'SMB-G';
+  const timeCode = Date.now().toString(36).toUpperCase().slice(-5);
+  let randCode = '';
+  if (
+    typeof globalThis !== 'undefined' &&
+    globalThis.crypto &&
+    typeof globalThis.crypto.randomUUID === 'function'
+  ) {
+    randCode = globalThis.crypto
+      .randomUUID()
+      .replace(/-/g, '')
+      .slice(0, 6)
+      .toUpperCase();
+  } else {
+    randCode = Math.random().toString(36).slice(2, 8).toUpperCase();
+  }
+  return `${prefix}-${timeCode}-${randCode}`.slice(0, 24);
 }
 
 function timestampToMs(val: unknown): number {
@@ -230,10 +255,14 @@ export function subscribeVillages(
 export async function submitRegistration(
   input: SubmitRegistrationInput
 ): Promise<SubmitRegistrationResult> {
-  const {profile, guardianPhone, guardianEmail} = input;
+  const {profile, guardianPhone, whatsappNumber, guardianEmail} = input;
+  const trimmedPhone = guardianPhone.trim();
+  const trimmedWhatsapp = (whatsappNumber || guardianPhone).trim();
 
   let emailDelivered = false;
   let emailNotificationStatus: EmailNotificationStatus = 'pending_config';
+  let whatsappNotificationStatus: WhatsappNotificationStatus = 'pending_config';
+  let whatsappDeliveredCount = 0;
   let emailReason: string | undefined;
 
   try {
@@ -242,7 +271,8 @@ export async function submitRegistration(
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({
         ...profile,
-        guardianPhone: guardianPhone.trim(),
+        guardianPhone: trimmedPhone,
+        whatsappNumber: trimmedWhatsapp,
         ...(guardianEmail?.trim()
           ? {guardianEmail: guardianEmail.trim()}
           : {}),
@@ -252,21 +282,35 @@ export async function submitRegistration(
     if (response.ok) {
       const data = (await response.json()) as {
         delivered?: boolean;
+        emailDelivered?: boolean;
+        emailStatus?: EmailNotificationStatus;
         reason?: string;
+        whatsapp?: {
+          status?: WhatsappNotificationStatus;
+          deliveredCount?: number;
+        };
       };
-      emailDelivered = Boolean(data.delivered);
+      emailDelivered = Boolean(data.emailDelivered ?? data.delivered);
       emailReason = data.reason;
-      emailNotificationStatus = data.delivered
-        ? 'sent'
-        : data.reason === 'email_not_configured'
-          ? 'pending_config'
-          : 'failed';
+      emailNotificationStatus =
+        data.emailStatus ||
+        (emailDelivered
+          ? 'sent'
+          : data.reason === 'email_not_configured'
+            ? 'pending_config'
+            : 'failed');
+      if (data.whatsapp?.status) {
+        whatsappNotificationStatus = data.whatsapp.status;
+      }
+      whatsappDeliveredCount = Number(data.whatsapp?.deliveredCount || 0);
     } else {
       emailNotificationStatus = 'failed';
+      whatsappNotificationStatus = 'failed';
       emailReason = 'delivery_failed';
     }
   } catch {
     emailNotificationStatus = 'failed';
+    whatsappNotificationStatus = 'failed';
     emailReason = 'network_error';
   }
 
@@ -288,10 +332,12 @@ export async function submitRegistration(
     sect: profile.sect,
     familyDetails: profile.familyDetails,
     partnerPreference: profile.partnerPreference,
-    guardianPhone: guardianPhone.trim(),
+    guardianPhone: trimmedPhone,
+    whatsappNumber: trimmedWhatsapp,
     verifiedDate: profile.verifiedDate,
     status: 'new',
     emailNotificationStatus,
+    whatsappNotificationStatus,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
@@ -320,6 +366,8 @@ export async function submitRegistration(
   return {
     emailDelivered,
     emailNotificationStatus,
+    whatsappNotificationStatus,
+    whatsappDeliveredCount,
     emailReason,
   };
 }
@@ -366,10 +414,14 @@ export function subscribeAllRegistrations(
           ...base,
           isNewSubmission: true,
           guardianPhone: String(d.guardianPhone || ''),
+          whatsappNumber: String(d.whatsappNumber || d.guardianPhone || ''),
           guardianEmail: d.guardianEmail ? String(d.guardianEmail) : undefined,
           status: (d.status as RegistrationStatus) || 'new',
           emailNotificationStatus:
             (d.emailNotificationStatus as EmailNotificationStatus) ||
+            'pending_config',
+          whatsappNotificationStatus:
+            (d.whatsappNotificationStatus as WhatsappNotificationStatus) ||
             'pending_config',
           adminNotes: d.adminNotes ? String(d.adminNotes) : undefined,
           createdAtMs: timestampToMs(d.createdAt),

@@ -3,9 +3,6 @@ import {
   AlertCircle,
   CheckCircle2,
   Loader2,
-  Mail,
-  MessageCircle,
-  Phone,
   ShieldCheck,
 } from 'lucide-react';
 import {
@@ -17,14 +14,10 @@ import {
   TehsilName,
   VillageEntry,
 } from '../types/marriage';
-import {
-  BUREAU_CONTACTS,
-  EDUCATION_VALUES,
-  buildWhatsAppUrlFor,
-} from '../data/profiles';
-import {NOTIFICATION_EMAIL} from '../firebase';
+import {EDUCATION_VALUES} from '../data/profiles';
 import {
   SubmitRegistrationResult,
+  generateUniqueRegistrationId,
   submitRegistration,
 } from '../services/registrationService';
 import {LocationSelector} from './LocationSelector';
@@ -55,6 +48,7 @@ interface FormState {
   familyDetails: string;
   partnerPreference: string;
   guardianPhone: string;
+  whatsappNumber: string;
   guardianEmail: string;
   consent: boolean;
 }
@@ -77,6 +71,7 @@ const INITIAL_FORM: FormState = {
   familyDetails: '',
   partnerPreference: '',
   guardianPhone: '',
+  whatsappNumber: '',
   guardianEmail: '',
   consent: false,
 };
@@ -95,7 +90,7 @@ export function RegistrationFormCard({
   const [submittedData, setSubmittedData] = useState<{
     profile: MatrimonialProfile;
     guardianPhone: string;
-    guardianEmail: string;
+    whatsappNumber: string;
     result: SubmitRegistrationResult;
   } | null>(null);
 
@@ -147,7 +142,17 @@ export function RegistrationFormCard({
       digitsOnly.length > 14
     ) {
       nextErrors.guardianPhone =
-        'Enter a valid Pakistani mobile number (e.g. 0341-6313726).';
+        'Enter a valid Phone Number (e.g. 0341-6313726).';
+    }
+    const cleanWa = form.whatsappNumber.trim().replace(/[\s-]/g, '');
+    const waDigitsOnly = cleanWa.replace(/\D/g, '');
+    if (
+      !/^(\+92|0092|0)?[0-9\s-]{9,18}$/.test(form.whatsappNumber.trim()) ||
+      waDigitsOnly.length < 10 ||
+      waDigitsOnly.length > 14
+    ) {
+      nextErrors.whatsappNumber =
+        'Enter a valid WhatsApp Number (e.g. 0308-8402832).';
     }
     if (
       form.guardianEmail.trim() &&
@@ -171,13 +176,13 @@ export function RegistrationFormCard({
     setIsSubmitting(true);
     setSubmitError(null);
 
-    const codePrefix = form.gender === 'bride' ? 'SMB-B' : 'SMB-G';
-    const uniqueDigits = `${Math.floor(300 + Math.random() * 699)}${String(Date.now()).slice(-2)}`;
+    const uniqueId = generateUniqueRegistrationId(form.gender);
     const normalizedPhone = form.guardianPhone.trim().slice(0, 20);
+    const normalizedWhatsapp = form.whatsappNumber.trim().slice(0, 20);
     const trimmedEduDetails = form.educationDetails.trim().slice(0, 120);
 
     const newProfile: MatrimonialProfile = {
-      id: `${codePrefix}${uniqueDigits}`,
+      id: uniqueId,
       gender: form.gender,
       displayName: form.fullName.trim().slice(0, 80),
       caste: form.caste.trim().slice(0, 50),
@@ -202,6 +207,7 @@ export function RegistrationFormCard({
       const result = await submitRegistration({
         profile: newProfile,
         guardianPhone: normalizedPhone,
+        whatsappNumber: normalizedWhatsapp,
         guardianEmail: form.guardianEmail.trim() || undefined,
       });
 
@@ -209,13 +215,13 @@ export function RegistrationFormCard({
       setSubmittedData({
         profile: newProfile,
         guardianPhone: normalizedPhone,
-        guardianEmail: form.guardianEmail.trim(),
+        whatsappNumber: normalizedWhatsapp,
         result,
       });
     } catch (err) {
       console.error('Registration submission error:', err);
       setSubmitError(
-        'Could not complete registration right now. Please check your internet connection and try again, or send details on WhatsApp to 0341-6313726 or 0308-8402832.'
+        'Could not complete registration right now. Please check your internet connection and try again.'
       );
     } finally {
       setIsSubmitting(false);
@@ -226,121 +232,78 @@ export function RegistrationFormCard({
     const {
       profile: submittedProfile,
       guardianPhone,
-      guardianEmail,
-      result,
+      whatsappNumber,
     } = submittedData;
-    const dossierSummary = `Assalam-o-Alaikum Sufi Marriage Bureau, I have registered Profile ${submittedProfile.id} (${submittedProfile.gender === 'bride' ? 'BRIDE' : 'GROOM'}):
-Name: ${submittedProfile.displayName}
-Caste / Sect: ${submittedProfile.caste} (${submittedProfile.sect})
-Age: ${submittedProfile.age} | Height: ${submittedProfile.height}
-Marital Status: ${submittedProfile.maritalStatus}
-Education: ${submittedProfile.education}${submittedProfile.educationDetails ? ` (${submittedProfile.educationDetails})` : ''}
-Occupation: ${submittedProfile.occupation}
-Monthly Income: ${submittedProfile.monthlyIncome}
-District: ${submittedProfile.district}
-Tehsil / City: ${submittedProfile.tehsil}
-Village / Chak: ${submittedProfile.village}
-Family Details: ${submittedProfile.familyDetails}
-Expectations: ${submittedProfile.partnerPreference}
-Guardian Contact: ${guardianPhone}${guardianEmail ? `\nGuardian Email: ${guardianEmail}` : ''}`;
-
-    const mailtoHref = `mailto:${NOTIFICATION_EMAIL}?subject=${encodeURIComponent(
-      `New ${submittedProfile.gender === 'bride' ? 'Bride' : 'Groom'} Registration: ${submittedProfile.id} — ${submittedProfile.displayName}`
-    )}&body=${encodeURIComponent(dossierSummary)}`;
 
     return (
       <div className="bg-white border border-[#0A2E22]/15 rounded-2xl p-6 sm:p-10 text-center">
-        <CheckCircle2 className="w-12 h-12 text-[#0A2E22] mx-auto" />
+        <div className="w-14 h-14 rounded-full bg-[#0A2E22]/10 flex items-center justify-center mx-auto">
+          <CheckCircle2 className="w-8 h-8 text-[#0A2E22]" />
+        </div>
         <p className="font-urdu text-xl text-[#B88B28] mt-4">
-          جزاکم اللہ خیراً — آپ کی رجسٹریشن کامیابی سے محفوظ ہو گئی ہے
+          جزاکم اللہ خیراً — آپ کی رجسٹریشن کامیابی سے موصول ہو گئی ہے
         </p>
-        <h3 className="font-display text-3xl sm:text-4xl font-semibold text-[#0A2E22] mt-2">
-          Profile Registered Successfully
+        <h3 className="font-display text-2xl sm:text-3xl font-semibold text-[#0A2E22] mt-2 text-balance">
+          Your registration has been submitted successfully. Our team will contact you soon.
         </h3>
-        <p className="mt-3 text-base text-[#10241C]/75 max-w-xl mx-auto leading-relaxed">
-          Your reference dossier code is{' '}
-          <span className="font-semibold text-[#0A2E22] tabular-nums">
-            {submittedProfile.id}
-          </span>
-          . Your complete form has been saved in our database and is visible in the Admin Dashboard.
-        </p>
 
-        <div className="mt-5 max-w-xl mx-auto rounded-xl border border-[#0A2E22]/12 bg-[#FAF9F5] px-4 py-3 text-xs sm:text-sm text-[#10241C]/80 flex items-center justify-center gap-2">
-          <Mail className="w-4 h-4 text-[#7A1724] shrink-0" />
-          {result.emailDelivered ? (
-            <span>
-              A copy has been sent to{' '}
-              <strong className="text-[#0A2E22]">{NOTIFICATION_EMAIL}</strong>.
+        <div className="mt-6 max-w-md mx-auto rounded-2xl border border-[#0A2E22]/15 bg-[#FAF9F5] p-5 text-left space-y-2.5 text-sm">
+          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#0A2E22]/10">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#10241C]/60">
+              Registration ID
             </span>
-          ) : (
-            <span>
-              Saved securely in database. Send a copy directly to our WhatsApp numbers or email{' '}
-              <strong className="text-[#0A2E22]">{NOTIFICATION_EMAIL}</strong> below:
+            <span className="font-bold text-[#7A1724] tabular-nums">
+              {submittedProfile.id}
             </span>
-          )}
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[#10241C]/65">Name</span>
+            <span className="font-semibold text-[#0A2E22]">
+              {submittedProfile.displayName}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[#10241C]/65">Location</span>
+            <span className="font-medium text-[#0A2E22] text-right">
+              {submittedProfile.village}, {submittedProfile.tehsil},{' '}
+              {submittedProfile.district}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[#10241C]/65">Phone Number</span>
+            <span className="font-medium text-[#0A2E22] tabular-nums">
+              {guardianPhone}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[#10241C]/65">WhatsApp Number</span>
+            <span className="font-medium text-[#0A2E22] tabular-nums">
+              {whatsappNumber}
+            </span>
+          </div>
         </div>
 
-        {/* Dual WhatsApp Buttons for 0341-6313726 and 0308-8402832 */}
-        <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl mx-auto">
-          {BUREAU_CONTACTS.map((contact) => (
-            <a
-              key={contact.id}
-              href={buildWhatsAppUrlFor(contact.whatsappDigits, dossierSummary)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 text-sm sm:text-base font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] active:scale-[0.98] rounded-xl transition-all tabular-nums"
-            >
-              <MessageCircle className="w-4 h-4 text-[#D8B45A] shrink-0" />
-              Send WhatsApp ({contact.display})
-            </a>
-          ))}
-        </div>
-
-        <div className="mt-4 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-3">
-          {!result.emailDelivered && (
-            <a
-              href={mailtoHref}
-              className="min-h-[46px] inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold text-[#7A1724] border border-[#7A1724]/30 hover:bg-[#7A1724]/5 active:scale-[0.98] rounded-xl transition-all"
-            >
-              <Mail className="w-4 h-4" />
-              Email Copy to {NOTIFICATION_EMAIL}
-            </a>
-          )}
+        <div className="mt-6 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-3">
           <button
             type="button"
             onClick={() =>
               onNavigate(submittedProfile.gender === 'bride' ? 'brides' : 'grooms')
             }
-            className="min-h-[46px] px-6 text-sm font-semibold text-[#0A2E22] border border-[#0A2E22]/25 hover:bg-[#0A2E22]/5 active:scale-[0.98] rounded-xl transition-all cursor-pointer"
+            className="min-h-[46px] px-6 text-sm font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] active:scale-[0.98] rounded-xl transition-all cursor-pointer"
           >
             View {submittedProfile.gender === 'bride' ? 'Bride' : 'Groom'} Directory
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSubmittedData(null);
+              setForm(INITIAL_FORM);
+            }}
+            className="min-h-[46px] px-6 text-sm font-semibold text-[#0A2E22] border border-[#0A2E22]/25 hover:bg-[#0A2E22]/5 active:scale-[0.98] rounded-xl transition-all cursor-pointer"
+          >
+            Register Another Family Member
+          </button>
         </div>
-
-        <div className="mt-5 pt-4 border-t border-[#0A2E22]/10 flex flex-wrap items-center justify-center gap-4 text-xs text-[#10241C]/75 tabular-nums">
-          <span>Call Bureau Directly:</span>
-          {BUREAU_CONTACTS.map((c) => (
-            <a
-              key={c.id}
-              href={c.tel}
-              className="inline-flex items-center gap-1 font-semibold text-[#0A2E22] hover:text-[#7A1724]"
-            >
-              <Phone className="w-3.5 h-3.5" />
-              {c.display}
-            </a>
-          ))}
-        </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            setSubmittedData(null);
-            setForm(INITIAL_FORM);
-          }}
-          className="mt-5 min-h-[44px] px-4 text-sm font-medium text-[#10241C]/65 hover:text-[#0A2E22] underline cursor-pointer"
-        >
-          Register Another Family Member
-        </button>
       </div>
     );
   }
@@ -720,13 +683,13 @@ Guardian Contact: ${guardianPhone}${guardianEmail ? `\nGuardian Email: ${guardia
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
             <div>
               <label
                 htmlFor={`${idPrefix}-phone`}
                 className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
               >
-                Guardian Mobile / WhatsApp (Private) *
+                Phone Number (Private) *
               </label>
               <input
                 id={`${idPrefix}-phone`}
@@ -742,6 +705,47 @@ Guardian Contact: ${guardianPhone}${guardianEmail ? `\nGuardian Email: ${guardia
               {errors.guardianPhone && (
                 <p className="mt-1 text-xs text-red-700">
                   {errors.guardianPhone}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label
+                  htmlFor={`${idPrefix}-whatsapp`}
+                  className="block text-xs font-semibold text-[#0A2E22]"
+                >
+                  WhatsApp Number (Private) *
+                </label>
+                {form.guardianPhone.trim() && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setForm((prev) => ({
+                        ...prev,
+                        whatsappNumber: prev.guardianPhone,
+                      }))
+                    }
+                    className="text-[11px] font-semibold text-[#7A1724] hover:underline cursor-pointer"
+                  >
+                    Same as Phone
+                  </button>
+                )}
+              </div>
+              <input
+                id={`${idPrefix}-whatsapp`}
+                type="tel"
+                inputMode="tel"
+                value={form.whatsappNumber}
+                onChange={(e) =>
+                  setForm({...form, whatsappNumber: e.target.value})
+                }
+                placeholder="03XX-XXXXXXX"
+                className="w-full min-h-[46px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22] tabular-nums"
+              />
+              {errors.whatsappNumber && (
+                <p className="mt-1 text-xs text-red-700">
+                  {errors.whatsappNumber}
                 </p>
               )}
             </div>

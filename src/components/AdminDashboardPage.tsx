@@ -75,6 +75,9 @@ export function AdminDashboardPage() {
   const [loadingData, setLoadingData] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
   const [emailConfigured, setEmailConfigured] = useState<boolean | null>(null);
+  const [whatsappConfigured, setWhatsappConfigured] = useState<boolean | null>(
+    null
+  );
 
   const [genderFilter, setGenderFilter] = useState<'all' | 'bride' | 'groom'>(
     'all'
@@ -130,11 +133,21 @@ export function AdminDashboardPage() {
 
     fetch('/api/health')
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: {emailConfigured?: boolean} | null) => {
-        if (data && typeof data.emailConfigured === 'boolean') {
-          setEmailConfigured(data.emailConfigured);
+      .then(
+        (
+          data: {
+            emailConfigured?: boolean;
+            whatsappConfigured?: boolean;
+          } | null
+        ) => {
+          if (data && typeof data.emailConfigured === 'boolean') {
+            setEmailConfigured(data.emailConfigured);
+          }
+          if (data && typeof data.whatsappConfigured === 'boolean') {
+            setWhatsappConfigured(data.whatsappConfigured);
+          }
         }
-      })
+      )
       .catch(() => undefined);
 
     return () => unsub();
@@ -157,7 +170,8 @@ export function AdminDashboardPage() {
         item.village.toLowerCase().includes(q) ||
         item.occupation.toLowerCase().includes(q) ||
         item.caste.toLowerCase().includes(q) ||
-        item.guardianPhone.toLowerCase().includes(q)
+        item.guardianPhone.toLowerCase().includes(q) ||
+        item.whatsappNumber.toLowerCase().includes(q)
       );
     });
   }, [submissions, genderFilter, districtFilter, statusFilter, searchQuery]);
@@ -380,8 +394,22 @@ export function AdminDashboardPage() {
               >
                 <Mail className="w-3.5 h-3.5 shrink-0" />
                 {emailConfigured
-                  ? 'Automatic Email Alerts Active'
-                  : 'Add SMTP / Resend Secrets for Auto-Email'}
+                  ? 'Auto-Email Active'
+                  : 'Configure Email Env Vars'}
+              </div>
+            )}
+            {whatsappConfigured !== null && (
+              <div
+                className={`px-3.5 py-2 rounded-xl text-xs font-medium border flex items-center gap-2 ${
+                  whatsappConfigured
+                    ? 'bg-[#071D15]/70 border-[#E8C86E]/35 text-[#E8C86E]'
+                    : 'bg-[#7A1724]/40 border-[#E8C86E]/30 text-[#FAF9F5]'
+                }`}
+              >
+                <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                {whatsappConfigured
+                  ? 'Auto-WhatsApp Active (2 Lines)'
+                  : 'Configure WhatsApp API Env'}
               </div>
             )}
             <button
@@ -575,14 +603,16 @@ export function AdminDashboardPage() {
                       {item.village}) · {item.occupation}
                     </div>
                     <div
-                      className={`mt-2 pt-2 border-t text-xs flex items-center justify-between tabular-nums ${
+                      className={`mt-2 pt-2 border-t text-xs flex items-center justify-between gap-2 tabular-nums ${
                         isSelected
                           ? 'border-white/15 text-[#E8C86E]'
                           : 'border-[#0A2E22]/10 text-[#0A2E22]'
                       }`}
                     >
-                      <span>Guardian: {item.guardianPhone}</span>
-                      <span className="opacity-75">
+                      <span className="truncate">
+                        Phone: {item.guardianPhone} · WA: {item.whatsappNumber}
+                      </span>
+                      <span className="opacity-75 shrink-0">
                         {new Date(item.createdAtMs).toLocaleDateString()}
                       </span>
                     </div>
@@ -597,7 +627,7 @@ export function AdminDashboardPage() {
                 <div className="bg-[#FAF9F5] border-b border-[#0A2E22]/10 px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <div className="text-xs font-semibold text-[#7A1724] tabular-nums">
-                      Dossier {selectedSubmission.id} ·{' '}
+                      Registration ID {selectedSubmission.id} ·{' '}
                       {selectedSubmission.gender === 'bride'
                         ? 'Bride Profile (دلہن)'
                         : 'Groom Profile (دولہا)'}
@@ -605,10 +635,27 @@ export function AdminDashboardPage() {
                     <h2 className="font-display text-3xl font-semibold text-[#0A2E22] mt-0.5">
                       {selectedSubmission.displayName}
                     </h2>
-                    <p className="text-xs text-[#10241C]/65 mt-0.5 tabular-nums">
-                      Submitted{' '}
-                      {new Date(selectedSubmission.createdAtMs).toLocaleString()}
-                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#10241C]/65 tabular-nums">
+                      <span>
+                        Submitted{' '}
+                        {new Date(selectedSubmission.createdAtMs).toLocaleString()}
+                      </span>
+                      <span>·</span>
+                      <span>
+                        Email:{' '}
+                        <strong className="text-[#0A2E22]">
+                          {selectedSubmission.emailNotificationStatus}
+                        </strong>
+                      </span>
+                      <span>·</span>
+                      <span>
+                        WhatsApp:{' '}
+                        <strong className="text-[#0A2E22]">
+                          {selectedSubmission.whatsappNotificationStatus ||
+                            'pending_config'}
+                        </strong>
+                      </span>
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -633,18 +680,21 @@ export function AdminDashboardPage() {
                 </div>
 
                 <div className="p-6 space-y-6">
-                  {/* Confidential Guardian Contact Box */}
+                  {/* Confidential Applicant Contact Box */}
                   <div className="rounded-xl bg-[#0A2E22] text-[#FAF9F5] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div>
+                    <div className="space-y-1">
                       <div className="text-[11px] uppercase tracking-wider text-[#E8C86E] font-semibold">
-                        Confidential Guardian Contact
+                        Confidential Contact Details
                       </div>
-                      <div className="text-lg font-semibold mt-0.5 tabular-nums">
-                        {selectedSubmission.guardianPhone}
+                      <div className="text-sm sm:text-base font-semibold tabular-nums">
+                        Phone: {selectedSubmission.guardianPhone}
+                      </div>
+                      <div className="text-sm sm:text-base font-semibold text-[#E8C86E] tabular-nums">
+                        WhatsApp: {selectedSubmission.whatsappNumber}
                       </div>
                       {selectedSubmission.guardianEmail && (
-                        <div className="text-xs text-[#FAF9F5]/80 mt-0.5">
-                          {selectedSubmission.guardianEmail}
+                        <div className="text-xs text-[#FAF9F5]/80">
+                          Email: {selectedSubmission.guardianEmail}
                         </div>
                       )}
                     </div>
@@ -652,7 +702,8 @@ export function AdminDashboardPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <a
                         href={`https://wa.me/${toWhatsAppDigits(
-                          selectedSubmission.guardianPhone
+                          selectedSubmission.whatsappNumber ||
+                            selectedSubmission.guardianPhone
                         )}?text=${encodeURIComponent(
                           `Assalam-o-Alaikum, this is Sufi Marriage Bureau regarding your registered profile ${selectedSubmission.id} (${selectedSubmission.displayName}).`
                         )}`}

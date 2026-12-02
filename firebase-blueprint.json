@@ -124,7 +124,14 @@
           "minLength": 10,
           "maxLength": 20,
           "pattern": "^(\\+92|0092|0)?[0-9\\s\\-]{9,18}$",
-          "description": "Confidential parent or guardian WhatsApp/mobile number."
+          "description": "Confidential parent or guardian phone number."
+        },
+        "whatsappNumber": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 20,
+          "pattern": "^(\\+92|0092|0)?[0-9\\s\\-]{9,18}$",
+          "description": "Confidential candidate or guardian WhatsApp number."
         },
         "guardianEmail": {
           "type": "string",
@@ -146,6 +153,11 @@
           "type": "string",
           "enum": ["sent", "pending_config", "failed"],
           "description": "Delivery state of the automated notification email."
+        },
+        "whatsappNotificationStatus": {
+          "type": "string",
+          "enum": ["sent", "partial", "pending_config", "failed"],
+          "description": "Delivery state of the automated bureau WhatsApp notifications."
         },
         "adminNotes": {
           "type": "string",

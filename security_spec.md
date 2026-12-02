@@ -1,7 +1,7 @@
 # Firestore Security Specification — Sufi Marriage Bureau
 
 ## 1. Data Invariants
-1. **PII Isolation**: Submitted `registrations/{registrationId}` documents contain private guardian mobile numbers (`guardianPhone`) and optional guardian emails (`guardianEmail`). Only verified bureau administrators (`islifeknowlage@gmail.com` or `mianmuaraj0@gmail.com` with `email_verified == true`, or an entry in `/admins/{uid}`) may read, list, update, or delete `registrations`.
+1. **PII Isolation**: Submitted `registrations/{registrationId}` documents contain private guardian phone numbers (`guardianPhone`), WhatsApp numbers (`whatsappNumber`), and optional guardian emails (`guardianEmail`). Only verified bureau administrators (`islifeknowlage@gmail.com` or `mianmuaraj0@gmail.com` with `email_verified == true`, or an entry in `/admins/{uid}`) may read, list, update, or delete `registrations`.
 2. **Public Approval Separation**: Visitors browsing `publicProfiles/{profileId}` can only read sanitized, admin-published listings that contain zero phone/email PII. Only the verified administrator may create, update, or delete `publicProfiles`.
 3. **Initial State Enforcement**: Publicly submitted `registrations` must start with `status == 'new'`, strict enum validation (`maritalStatus` in `Single/Divorced/Widowed`, `education` in the 7 bureau education tiers, `district` in Faisalabad/Nankana Sahib/Sheikhupura, `tehsil` in the 10 service tehsils/cities), matching path ID (`incoming().id == registrationId`), and server timestamps (`createdAt == request.time`, `updatedAt == request.time`).
 4. **Immutable Creation Metadata**: Once a registration is created, `id` and `createdAt` cannot be modified, and `admins/{adminUid}` cannot be self-written by any client.

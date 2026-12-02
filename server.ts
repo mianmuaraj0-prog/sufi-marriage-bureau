@@ -3,9 +3,10 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import {
+  dispatchBureauRegistrationNotifications,
   isEmailDeliveryConfigured,
-  sendRegistrationNotificationEmail,
 } from './lib/notifyEmail';
+import {isWhatsAppDeliveryConfigured} from './lib/notifyWhatsApp';
 
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
@@ -18,12 +19,13 @@ async function startServer() {
     res.json({
       ok: true,
       emailConfigured: isEmailDeliveryConfigured(),
+      whatsappConfigured: isWhatsAppDeliveryConfigured(),
     });
   });
 
   app.post('/api/notify-registration', async (req, res) => {
     try {
-      const result = await sendRegistrationNotificationEmail(req.body);
+      const result = await dispatchBureauRegistrationNotifications(req.body);
       if (result.reason === 'invalid_payload') {
         res.status(400).json(result);
         return;
@@ -34,7 +36,15 @@ async function startServer() {
       res.status(500).json({
         ok: false,
         delivered: false,
+        emailDelivered: false,
+        emailStatus: 'failed',
         reason: 'delivery_failed',
+        whatsapp: {
+          configured: isWhatsAppDeliveryConfigured(),
+          status: 'failed',
+          deliveredCount: 0,
+          recipients: [],
+        },
       });
     }
   });

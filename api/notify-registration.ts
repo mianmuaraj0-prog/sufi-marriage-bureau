@@ -1,8 +1,9 @@
 import type {IncomingMessage, ServerResponse} from 'http';
 import {
+  dispatchBureauRegistrationNotifications,
   isEmailDeliveryConfigured,
-  sendRegistrationNotificationEmail,
 } from '../lib/notifyEmail';
+import {isWhatsAppDeliveryConfigured} from '../lib/notifyWhatsApp';
 
 interface VercelRequest extends IncomingMessage {
   body?: unknown;
@@ -18,6 +19,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.status(200).json({
       ok: true,
       emailConfigured: isEmailDeliveryConfigured(),
+      whatsappConfigured: isWhatsAppDeliveryConfigured(),
     });
     return;
   }
@@ -32,7 +34,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (typeof body === 'string') {
       body = JSON.parse(body);
     }
-    const result = await sendRegistrationNotificationEmail(body);
+    const result = await dispatchBureauRegistrationNotifications(body);
     if (result.reason === 'invalid_payload') {
       res.status(400).json(result);
       return;
@@ -43,7 +45,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.status(500).json({
       ok: false,
       delivered: false,
+      emailDelivered: false,
+      emailStatus: 'failed',
       reason: 'delivery_failed',
+      whatsapp: {
+        configured: isWhatsAppDeliveryConfigured(),
+        status: 'failed',
+        deliveredCount: 0,
+        recipients: [],
+      },
     });
   }
 }

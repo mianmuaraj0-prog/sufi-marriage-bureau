@@ -84,6 +84,10 @@ service cloud.firestore {
       return val is string && val in ['sent', 'pending_config', 'failed'];
     }
 
+    function isValidWhatsappNotificationStatus(val) {
+      return val is string && val in ['sent', 'partial', 'pending_config', 'failed'];
+    }
+
     function isValidRegistration(data, docId) {
       return data.keys().hasAll([
           'id', 'gender', 'displayName', 'caste', 'age', 'height',
@@ -96,9 +100,9 @@ service cloud.firestore {
           'id', 'gender', 'displayName', 'caste', 'age', 'height',
           'maritalStatus', 'education', 'educationDetails', 'occupation',
           'monthlyIncome', 'district', 'tehsil', 'village', 'sect',
-          'familyDetails', 'partnerPreference', 'guardianPhone',
+          'familyDetails', 'partnerPreference', 'guardianPhone', 'whatsappNumber',
           'guardianEmail', 'verifiedDate', 'status', 'emailNotificationStatus',
-          'adminNotes', 'createdAt', 'updatedAt'
+          'whatsappNotificationStatus', 'adminNotes', 'createdAt', 'updatedAt'
         ])
         && data.id is string && data.id == docId && data.id.size() >= 4 && data.id.size() <= 24
         && isValidGender(data.gender)
@@ -119,10 +123,12 @@ service cloud.firestore {
         && data.partnerPreference is string && data.partnerPreference.size() >= 2 && data.partnerPreference.size() <= 600
         && data.guardianPhone is string && data.guardianPhone.size() >= 10 && data.guardianPhone.size() <= 20
         && data.guardianPhone.matches('^(\\+92|0092|0)?[0-9\\s\\-]{9,18}$')
+        && (!('whatsappNumber' in data) || (data.whatsappNumber is string && data.whatsappNumber.size() >= 10 && data.whatsappNumber.size() <= 20 && data.whatsappNumber.matches('^(\\+92|0092|0)?[0-9\\s\\-]{9,18}$')))
         && (!('guardianEmail' in data) || (data.guardianEmail is string && data.guardianEmail.size() <= 120))
         && data.verifiedDate is string && data.verifiedDate.size() >= 2 && data.verifiedDate.size() <= 40
         && isValidRegistrationStatus(data.status)
         && isValidEmailNotificationStatus(data.emailNotificationStatus)
+        && (!('whatsappNotificationStatus' in data) || isValidWhatsappNotificationStatus(data.whatsappNotificationStatus))
         && (!('adminNotes' in data) || (data.adminNotes is string && data.adminNotes.size() <= 600))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -189,7 +195,7 @@ service cloud.firestore {
         && incoming().id == existing().id
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'emailNotificationStatus', 'adminNotes', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'emailNotificationStatus', 'whatsappNotificationStatus', 'adminNotes', 'updatedAt']);
       allow delete: if isValidId(registrationId) && isAdmin();
     }
 
