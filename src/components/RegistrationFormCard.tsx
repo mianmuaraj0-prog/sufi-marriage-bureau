@@ -28,6 +28,7 @@ import {
   submitRegistration,
 } from '../services/registrationService';
 import {LocationSelector} from './LocationSelector';
+import {CasteSelector} from './CasteSelector';
 import {compressCandidatePhoto} from '../utils/imageCompression';
 
 interface RegistrationFormCardProps {
@@ -86,6 +87,12 @@ const INITIAL_FORM: FormState = {
   consent: false,
 };
 
+const MARITAL_URDU: Record<MaritalStatus, string> = {
+  Single: 'غیر شادی شدہ',
+  Divorce: 'طلاق یافتہ',
+  'Widow/Widower': 'بیوہ / رنڈوا',
+};
+
 export function RegistrationFormCard({
   profiles = [],
   registeredVillages = [],
@@ -131,42 +138,40 @@ export function RegistrationFormCard({
   const validate = (): Record<string, string> => {
     const nextErrors: Record<string, string> = {};
     if (form.fullName.trim().length < 2) {
-      nextErrors.fullName =
-        'Please enter full name (at least 2 characters).';
+      nextErrors.fullName = 'مکمل نام درج کریں (کم از کم 2 حروف) · Enter full name.';
     }
     if (!form.caste.trim()) {
-      nextErrors.caste = 'Please enter caste / biradri.';
+      nextErrors.caste = 'ذات / برادری منتخب کریں یا خود لکھیں · Select or type caste.';
     }
     const ageNum = Number(form.age);
     if (!form.age || Number.isNaN(ageNum) || ageNum < 18 || ageNum > 65) {
-      nextErrors.age = 'Enter a valid age between 18 and 65.';
+      nextErrors.age = 'عمر 18 سے 65 کے درمیان درج کریں · Enter age 18–65.';
     }
     if (!form.height.trim()) {
-      nextErrors.height = "Enter height (e.g. 5'5\" or 5 ft 4 in).";
+      nextErrors.height = "قد درج کریں (مثلاً 5'5\") · Enter height.";
     }
     if (!form.occupation.trim()) {
-      nextErrors.occupation = 'Enter current occupation or homemaker status.';
+      nextErrors.occupation = 'پیشہ یا روزگار درج کریں · Enter occupation.';
     }
     if (!form.monthlyIncome.trim()) {
-      nextErrors.monthlyIncome =
-        'Enter monthly income (e.g. PKR 60,000 or Family Supported).';
+      nextErrors.monthlyIncome = 'ماہانہ آمدنی درج کریں · Enter monthly income.';
     }
     if (!form.district) {
-      nextErrors.district = 'Please select District.';
+      nextErrors.district = 'ضلع منتخب کریں · Please select District.';
     }
     if (!form.tehsil) {
-      nextErrors.tehsil = 'Please select Tehsil / City.';
+      nextErrors.tehsil = 'تحصیل / شہر منتخب کریں · Please select Tehsil.';
     }
     if (!form.village.trim()) {
-      nextErrors.village = 'Select a village or enter manually.';
+      nextErrors.village = 'گاؤں / چک منتخب کریں یا خود لکھیں · Enter village.';
     }
     if (form.familyDetails.trim().length < 2) {
       nextErrors.familyDetails =
-        'Enter brief family details (parents, siblings, house/land).';
+        'خاندان کی مختصر تفصیل لکھیں · Enter brief family details.';
     }
     if (form.partnerPreference.trim().length < 2) {
       nextErrors.partnerPreference =
-        'Describe partner requirements (at least 2 characters).';
+        'رشتے کی شرائط لکھیں · Describe partner requirements.';
     }
     const normalizedPhone = form.guardianPhone.replace(/\s+/g, ' ').trim();
     const cleanPhone = normalizedPhone.replace(/[\s-]/g, '');
@@ -178,7 +183,7 @@ export function RegistrationFormCard({
       normalizedPhone.length > 20
     ) {
       nextErrors.guardianPhone =
-        'Enter a valid Contact Number (e.g. 0341-6313726).';
+        'درست فون نمبر درج کریں (مثلاً 0341-6313726) · Valid contact number required.';
     }
     const normalizedWa = form.whatsappNumber.replace(/\s+/g, ' ').trim();
     const cleanWa = normalizedWa.replace(/[\s-]/g, '');
@@ -190,18 +195,18 @@ export function RegistrationFormCard({
       normalizedWa.length > 20
     ) {
       nextErrors.whatsappNumber =
-        'Enter a valid WhatsApp Number (e.g. 0308-8402832).';
+        'درست واٹس ایپ نمبر درج کریں (مثلاً 0308-8402832) · Valid WhatsApp required.';
     }
     if (
       form.guardianEmail.trim() &&
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.guardianEmail.trim())
     ) {
       nextErrors.guardianEmail =
-        'Enter a valid email address or leave this field blank.';
+        'درست ای میل لکھیں یا خالی چھوڑ دیں · Enter valid email or leave blank.';
     }
     if (!form.consent) {
       nextErrors.consent =
-        'Please confirm guardian approval and privacy consent.';
+        'والدین / سرپرست کی اجازت کی تصدیق کریں · Please check consent box.';
     }
     setErrors(nextErrors);
     return nextErrors;
@@ -229,6 +234,9 @@ export function RegistrationFormCard({
       if (validationErrors[entry.key]) {
         const el =
           document.getElementById(entry.elementId) ||
+          (entry.key === 'caste'
+            ? document.getElementById(`${idPrefix}-caste-manual`)
+            : null) ||
           (entry.key === 'village'
             ? document.getElementById(`${idPrefix}-village-manual`)
             : null);
@@ -326,8 +334,8 @@ export function RegistrationFormCard({
         <div className="w-14 h-14 rounded-full bg-[#0A2E22]/10 flex items-center justify-center mx-auto">
           <CheckCircle2 className="w-8 h-8 text-[#0A2E22]" />
         </div>
-        <p className="font-urdu text-xl text-[#B88B28] mt-4">
-          جزاکم اللہ خیراً — آپ کی رجسٹریشن کامیابی سے موصول ہو گئی ہے
+        <p className="font-urdu text-xl text-[#B88B28] mt-4" dir="rtl">
+          جزاکم اللہ خیراً — آپ کی رجسٹریشن کامیابی سے موصول ہو گئی ہے، ہماری ٹیم جلد رابطہ کرے گی
         </p>
         <h3 className="font-display text-2xl sm:text-3xl font-semibold text-[#0A2E22] mt-2 text-balance">
           Registration submitted successfully. Our team will contact you soon.
@@ -346,6 +354,12 @@ export function RegistrationFormCard({
             <span className="text-[#10241C]/65">Full Name</span>
             <span className="font-semibold text-[#0A2E22]">
               {submittedProfile.displayName} ({submittedProfile.age} yrs)
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[#10241C]/65">Caste / Biradri</span>
+            <span className="font-medium text-[#0A2E22]">
+              {submittedProfile.caste}
             </span>
           </div>
           <div className="flex items-center justify-between gap-2">
@@ -418,10 +432,39 @@ export function RegistrationFormCard({
       noValidate
       className="bg-white border border-[#0A2E22]/15 rounded-2xl p-5 sm:p-10 space-y-7 sm:space-y-8"
     >
+      {/* Easy Bilingual 3-Step Guide (Urdu + English) */}
+      <div className="rounded-2xl bg-[#FAF9F5] border border-[#D8B45A]/45 p-4 sm:p-5 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-b border-[#0A2E22]/10 pb-2.5">
+          <span className="text-xs sm:text-sm font-semibold text-[#0A2E22]">
+            Easy 3-Step Registration Guide
+          </span>
+          <span className="font-urdu text-base sm:text-lg font-semibold text-[#7A1724]" dir="rtl">
+            فارم پُر کرنے کا آسان طریقہ کار
+          </span>
+        </div>
+        <div
+          dir="rtl"
+          className="font-urdu text-sm sm:text-base text-[#10241C]/90 leading-[2.05] space-y-1.5"
+        >
+          <p>
+            <strong className="text-[#0A2E22]">1. پہلا قدم:</strong> دلہن یا دولہا منتخب کریں، نام، ذات (کلک کر کے منتخب کریں یا خود لکھیں)، عمر، قد، تعلیم اور آمدن لکھیں۔
+          </p>
+          <p>
+            <strong className="text-[#0A2E22]">2. دوسرا قدم:</strong> اپنا ضلع (District)، تحصیل اور گاؤں/چک منتخب کریں — اگر گاؤں لسٹ میں نہ ہو تو خود لکھ دیں۔
+          </p>
+          <p>
+            <strong className="text-[#0A2E22]">3. تیسرا قدم:</strong> گھر کی تفصیل، رشتے کی شرائط اور فون/واٹس ایپ نمبر لکھ کر نیچے سبز بٹن پر کلک کریں۔ آپ کا ریکارڈ فوراً محفوظ ہو جائے گا۔
+          </p>
+        </div>
+      </div>
+
       {/* Gender Toggle */}
       <div>
         <span className="block text-sm font-semibold text-[#0A2E22] mb-3">
-          Gender (Registering Profile For) *
+          Gender (Registering For) * ·{' '}
+          <span className="font-urdu text-base font-normal text-[#7A1724]">
+            دلہن یا دولہا منتخب کریں
+          </span>
         </span>
         <div className="grid grid-cols-2 gap-3 max-w-md">
           <button
@@ -451,16 +494,24 @@ export function RegistrationFormCard({
 
       {/* Section 1: Candidate Details */}
       <div className="pt-6 border-t border-[#0A2E22]/10">
-        <h3 className="font-display text-2xl font-semibold text-[#0A2E22] mb-4">
-          01. Candidate Information
-        </h3>
+        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+          <h3 className="font-display text-2xl font-semibold text-[#0A2E22]">
+            01. Candidate Information
+          </h3>
+          <span className="font-urdu text-base text-[#7A1724]" dir="rtl">
+            امیدوار کی بنیادی معلومات
+          </span>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
           <div>
             <label
               htmlFor={`${idPrefix}-name`}
               className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
             >
-              Full Name *
+              Full Name *{' '}
+              <span className="font-urdu text-sm font-normal text-[#7A1724]">
+                (مکمل نام)
+              </span>
             </label>
             <input
               id={`${idPrefix}-name`}
@@ -475,25 +526,15 @@ export function RegistrationFormCard({
             )}
           </div>
 
-          <div>
-            <label
-              htmlFor={`${idPrefix}-caste`}
-              className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
-            >
-              Caste / Biradri *
-            </label>
-            <input
-              id={`${idPrefix}-caste`}
-              type="text"
-              value={form.caste}
-              onChange={(e) => setForm({...form, caste: e.target.value})}
-              placeholder="e.g. Arain, Jutt, Rajput, Gujjar, Malik, Syed"
-              className="w-full min-h-[46px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
-            />
-            {errors.caste && (
-              <p className="mt-1 text-xs text-red-700">{errors.caste}</p>
-            )}
-          </div>
+          <CasteSelector
+            idPrefix={idPrefix}
+            value={form.caste}
+            onChange={(nextCaste) =>
+              setForm((prev) => ({...prev, caste: nextCaste}))
+            }
+            profiles={profiles}
+            error={errors.caste}
+          />
 
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -501,7 +542,10 @@ export function RegistrationFormCard({
                 htmlFor={`${idPrefix}-age`}
                 className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
               >
-                Age (Years) *
+                Age (Years) *{' '}
+                <span className="font-urdu text-sm font-normal text-[#7A1724]">
+                  (عمر)
+                </span>
               </label>
               <input
                 id={`${idPrefix}-age`}
@@ -524,7 +568,10 @@ export function RegistrationFormCard({
                 htmlFor={`${idPrefix}-height`}
                 className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
               >
-                Height *
+                Height *{' '}
+                <span className="font-urdu text-sm font-normal text-[#7A1724]">
+                  (قد)
+                </span>
               </label>
               <input
                 id={`${idPrefix}-height`}
@@ -546,7 +593,10 @@ export function RegistrationFormCard({
                 htmlFor={`${idPrefix}-marital`}
                 className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
               >
-                Marital Status *
+                Marital Status *{' '}
+                <span className="font-urdu text-sm font-normal text-[#7A1724]">
+                  (ازدواجی حیثیت)
+                </span>
               </label>
               <select
                 id={`${idPrefix}-marital`}
@@ -561,7 +611,7 @@ export function RegistrationFormCard({
               >
                 {MARITAL_STATUS_VALUES.map((status) => (
                   <option key={status} value={status}>
-                    {status}
+                    {status} ({MARITAL_URDU[status]})
                   </option>
                 ))}
               </select>
@@ -572,7 +622,10 @@ export function RegistrationFormCard({
                 htmlFor={`${idPrefix}-sect`}
                 className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
               >
-                Sect / Maslak
+                Sect / Maslak{' '}
+                <span className="font-urdu text-sm font-normal text-[#7A1724]">
+                  (مسلک)
+                </span>
               </label>
               <select
                 id={`${idPrefix}-sect`}
@@ -594,16 +647,24 @@ export function RegistrationFormCard({
 
       {/* Section 2: Education, Occupation & Monthly Income */}
       <div className="pt-6 border-t border-[#0A2E22]/10">
-        <h3 className="font-display text-2xl font-semibold text-[#0A2E22] mb-4">
-          02. Education, Occupation &amp; Income
-        </h3>
+        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+          <h3 className="font-display text-2xl font-semibold text-[#0A2E22]">
+            02. Education, Occupation &amp; Income
+          </h3>
+          <span className="font-urdu text-base text-[#7A1724]" dir="rtl">
+            تعلیم، پیشہ اور ماہانہ آمدنی
+          </span>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
           <div>
             <label
               htmlFor={`${idPrefix}-education`}
               className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
             >
-              Education *
+              Education *{' '}
+              <span className="font-urdu text-sm font-normal text-[#7A1724]">
+                (تعلیم منتخب کریں)
+              </span>
             </label>
             <select
               id={`${idPrefix}-education`}
@@ -629,7 +690,10 @@ export function RegistrationFormCard({
               htmlFor={`${idPrefix}-edu-details`}
               className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
             >
-              Subject / Degree Note (Optional)
+              Degree / Note (Optional){' '}
+              <span className="font-urdu text-sm font-normal text-[#7A1724]">
+                (ڈگری کی تفصیل، اختیاری)
+              </span>
             </label>
             <input
               id={`${idPrefix}-edu-details`}
@@ -648,7 +712,10 @@ export function RegistrationFormCard({
               htmlFor={`${idPrefix}-occupation`}
               className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
             >
-              Occupation *
+              Occupation *{' '}
+              <span className="font-urdu text-sm font-normal text-[#7A1724]">
+                (پیشہ / کام کاج)
+              </span>
             </label>
             <input
               id={`${idPrefix}-occupation`}
@@ -668,7 +735,10 @@ export function RegistrationFormCard({
               htmlFor={`${idPrefix}-income`}
               className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
             >
-              Monthly Income *
+              Monthly Income *{' '}
+              <span className="font-urdu text-sm font-normal text-[#7A1724]">
+                (ماہانہ آمدنی)
+              </span>
             </label>
             <input
               id={`${idPrefix}-income`}
@@ -692,11 +762,16 @@ export function RegistrationFormCard({
       {/* Section 3: Smart Punjab Cascading Location (District -> Tehsil -> Village/Chak) */}
       <div className="pt-6 border-t border-[#0A2E22]/10">
         <div className="mb-4">
-          <h3 className="font-display text-2xl font-semibold text-[#0A2E22]">
-            03. Location in Punjab (District → Tehsil → Village/Chak)
-          </h3>
-          <p className="text-xs text-[#10241C]/65 mt-1">
-            Search any Punjab District first, then pick your Tehsil, then search suggested villages or type your village/chak manually to save it for future matches.
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="font-display text-2xl font-semibold text-[#0A2E22]">
+              03. Location (District → Tehsil → Village/Chak)
+            </h3>
+            <span className="font-urdu text-base text-[#7A1724]" dir="rtl">
+              اپنا علاقہ منتخب کریں
+            </span>
+          </div>
+          <p className="font-urdu text-sm text-[#10241C]/80 mt-1" dir="rtl">
+            پہلے ضلع منتخب کریں، پھر تحصیل اور پھر گاؤں یا چک کی لسٹ سے چنیں (یا خود لکھیں)۔
           </p>
         </div>
         <LocationSelector
@@ -737,16 +812,24 @@ export function RegistrationFormCard({
 
       {/* Section 4: Family Details, Partner Requirements, Contacts & Private Photo */}
       <div className="pt-6 border-t border-[#0A2E22]/10">
-        <h3 className="font-display text-2xl font-semibold text-[#0A2E22] mb-4">
-          04. Family Details, Partner Requirements &amp; Photo
-        </h3>
+        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+          <h3 className="font-display text-2xl font-semibold text-[#0A2E22]">
+            04. Family Details, Partner Requirements &amp; Photo
+          </h3>
+          <span className="font-urdu text-base text-[#7A1724]" dir="rtl">
+            خاندانی تفصیل، شرائط اور رابطہ نمبر
+          </span>
+        </div>
         <div className="space-y-4 sm:space-y-5">
           <div>
             <label
               htmlFor={`${idPrefix}-family`}
               className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
             >
-              Family Details (Father’s Work, Brothers/Sisters, Own Home / Land) *
+              Family Details *{' '}
+              <span className="font-urdu text-sm font-normal text-[#7A1724]">
+                (والد کا کام، بہن بھائی، ذاتی گھر یا زمین کی تفصیل)
+              </span>
             </label>
             <textarea
               id={`${idPrefix}-family`}
@@ -770,7 +853,10 @@ export function RegistrationFormCard({
               htmlFor={`${idPrefix}-preference`}
               className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
             >
-              Partner Requirements *
+              Partner Requirements *{' '}
+              <span className="font-urdu text-sm font-normal text-[#7A1724]">
+                (کیسا رشتہ چاہیے؟ عمر، تعلیم، علاقہ یا ذات کی ترجیح)
+              </span>
             </label>
             <textarea
               id={`${idPrefix}-preference`}
@@ -795,7 +881,10 @@ export function RegistrationFormCard({
                 htmlFor={`${idPrefix}-phone`}
                 className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
               >
-                Contact Number (Private) *
+                Contact Number *{' '}
+                <span className="font-urdu text-sm font-normal text-[#7A1724]">
+                  (فون نمبر · خفیہ)
+                </span>
               </label>
               <input
                 id={`${idPrefix}-phone`}
@@ -828,7 +917,10 @@ export function RegistrationFormCard({
                   htmlFor={`${idPrefix}-whatsapp`}
                   className="block text-xs font-semibold text-[#0A2E22]"
                 >
-                  WhatsApp Number (Private) *
+                  WhatsApp *{' '}
+                  <span className="font-urdu text-sm font-normal text-[#7A1724]">
+                    (واٹس ایپ)
+                  </span>
                 </label>
                 <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#7A1724] cursor-pointer select-none">
                   <input
@@ -846,7 +938,7 @@ export function RegistrationFormCard({
                     }}
                     className="h-3.5 w-3.5 accent-[#7A1724]"
                   />
-                  <span>Same as Contact</span>
+                  <span>Same as Phone</span>
                 </label>
               </div>
               <input
@@ -874,7 +966,10 @@ export function RegistrationFormCard({
                 htmlFor={`${idPrefix}-email`}
                 className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
               >
-                Email (Optional, Private)
+                Email (Optional){' '}
+                <span className="font-urdu text-sm font-normal text-[#7A1724]">
+                  (ای میل، اختیاری)
+                </span>
               </label>
               <input
                 id={`${idPrefix}-email`}
@@ -903,10 +998,13 @@ export function RegistrationFormCard({
                   htmlFor={`${idPrefix}-photo`}
                   className="block text-xs sm:text-sm font-semibold text-[#0A2E22]"
                 >
-                  Photo Upload (Optional · Private for Matchmaker Verification Only)
+                  Photo Upload (Optional · Private){' '}
+                  <span className="font-urdu text-sm font-normal text-[#7A1724]">
+                    · تصویر اپ لوڈ کریں (اختیاری)
+                  </span>
                 </label>
                 <p className="text-xs text-[#10241C]/65 mt-1">
-                  Photos are strictly confidential—never published publicly on the website. JPG, PNG, or WEBP accepted.
+                  Photos stay strictly confidential (صرف ایڈمن کی تصدیق کے لیے، ویب سائٹ پر ظاہر نہیں ہوگی).
                 </p>
               </div>
 
@@ -988,8 +1086,13 @@ export function RegistrationFormCard({
             onChange={(e) => setForm({...form, consent: e.target.checked})}
             className="mt-0.5 h-5 w-5 accent-[#0A2E22] shrink-0"
           />
-          <span className="text-xs sm:text-sm text-[#10241C]/80 leading-relaxed">
-            I confirm that all particulars provided above are truthful, submitted with parent/guardian consent, and authorize Sufi Marriage Bureau to verify and introduce compatible proposals confidentially.
+          <span className="text-xs sm:text-sm text-[#10241C]/80 leading-relaxed space-y-1">
+            <span className="block">
+              I confirm that all particulars provided above are truthful, submitted with parent/guardian consent, and authorize Sufi Marriage Bureau to verify and introduce compatible proposals confidentially.
+            </span>
+            <span className="block font-urdu text-sm text-[#0A2E22]" dir="rtl">
+              میں تصدیق کرتا/کرتی ہوں کہ تمام معلومات درست ہیں اور والدین/سرپرست کی اجازت سے دی جا رہی ہیں۔
+            </span>
           </span>
         </label>
         {errors.consent && (
@@ -1000,7 +1103,7 @@ export function RegistrationFormCard({
           <div className="flex items-start gap-2.5 rounded-xl border border-amber-700/25 bg-amber-50 px-4 py-3 text-sm text-amber-900">
             <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
             <span>
-              Please fill in all highlighted required fields above before submitting your registration.
+              براہ کرم اوپر سرخ رنگ میں دکھائے گئے ضروری خانے مکمل کریں · Please fill in all highlighted required fields above.
             </span>
           </div>
         )}
@@ -1028,7 +1131,15 @@ export function RegistrationFormCard({
                 Submitting Registration...
               </>
             ) : (
-              'Submit Registration'
+              <>
+                <span className="font-urdu text-lg leading-none pt-1 text-[#E8C86E]">
+                  فارم جمع کروائیں
+                </span>
+                <span aria-hidden="true" className="text-[#E8C86E]/70">
+                  ·
+                </span>
+                <span>Submit Registration</span>
+              </>
             )}
           </button>
         </div>

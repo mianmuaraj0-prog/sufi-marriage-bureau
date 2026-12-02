@@ -66,10 +66,23 @@ function toWhatsAppDigits(phone: string): string {
   return `92${digits}`;
 }
 
+export function getEmailTransportDiagnostics() {
+  const hasSmtp = Boolean(
+    process.env.SMTP_USER?.trim() && process.env.SMTP_PASS?.trim()
+  );
+  const hasResend = Boolean(process.env.RESEND_API_KEY?.trim());
+  const hasVerifiedResendFrom = Boolean(process.env.RESEND_FROM_EMAIL?.trim());
+  return {
+    emailConfigured: hasSmtp || hasResend,
+    emailReady: hasSmtp || (hasResend && hasVerifiedResendFrom),
+    hasSmtp,
+    hasResend,
+    hasVerifiedResendFrom,
+  };
+}
+
 export function isEmailDeliveryConfigured(): boolean {
-  const hasSmtp = Boolean(process.env.SMTP_USER && process.env.SMTP_PASS);
-  const hasResend = Boolean(process.env.RESEND_API_KEY);
-  return hasSmtp || hasResend;
+  return getEmailTransportDiagnostics().emailConfigured;
 }
 
 export function validateNotificationPayload(

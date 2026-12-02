@@ -391,10 +391,10 @@ export function LocationSelector({
         {/* Step 1: Searchable Punjab District */}
         <SearchableDropdown
           id={`${idPrefix}-district`}
-          label="1. District (All Punjab) *"
+          label="1. District · ضلع منتخب کریں *"
           value={district}
-          placeholder="Select Punjab District..."
-          searchPlaceholder="Search any Punjab district..."
+          placeholder="Select Punjab District · ضلع چنیں..."
+          searchPlaceholder="Search district (e.g. Faisalabad, Lahore)..."
           options={DISTRICT_VALUES}
           emptyText="No Punjab district matched."
           onChange={handleDistrictSelect}
@@ -404,11 +404,11 @@ export function LocationSelector({
         {/* Step 2: Searchable Tehsil scoped to selected District */}
         <SearchableDropdown
           id={`${idPrefix}-tehsil`}
-          label="2. Tehsil / City *"
+          label="2. Tehsil / City · تحصیل *"
           value={tehsil}
-          placeholder="Select Tehsil / City..."
+          placeholder="Select Tehsil / City · تحصیل چنیں..."
           disabled={stepDisabledTehsil}
-          disabledText="Select District first..."
+          disabledText="پہلے ضلع منتخب کریں..."
           searchPlaceholder={
             district ? `Search tehsils in ${district}...` : 'Search tehsil...'
           }
@@ -429,13 +429,13 @@ export function LocationSelector({
               }
               className="block text-xs font-semibold text-[#0A2E22]"
             >
-              3. Village / Chak *
+              3. Village / Chak · گاؤں / چک *
             </label>
             {!stepDisabledVillage && (
               <div className="flex items-center gap-2">
                 {availableVillages.length > 0 && !manualMode && (
                   <span className="text-[11px] font-medium text-[#7A1724] tabular-nums">
-                    {availableVillages.length} suggestions
+                    {availableVillages.length} saved
                   </span>
                 )}
                 <button
@@ -450,7 +450,7 @@ export function LocationSelector({
                   }}
                   className="text-[11px] font-semibold text-[#0A2E22] hover:text-[#7A1724] underline cursor-pointer"
                 >
-                  {manualMode ? 'Suggestions' : 'Type manually'}
+                  {manualMode ? 'لسٹ دیکھیں' : 'خود لکھیں'}
                 </button>
               </div>
             )}
@@ -595,7 +595,7 @@ export function LocationSelector({
                   className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-[#7A1724] hover:text-[#0A2E22] underline-offset-2 hover:underline cursor-pointer"
                 >
                   <PlusCircle className="w-3.5 h-3.5" />
-                  Village not listed? Enter manually
+                  گاؤں لسٹ میں نہیں؟ خود لکھیں (Enter manually)
                 </button>
               )}
             </>

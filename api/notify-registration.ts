@@ -1,7 +1,7 @@
 import type {IncomingMessage, ServerResponse} from 'http';
 import {
   dispatchBureauRegistrationNotifications,
-  isEmailDeliveryConfigured,
+  getEmailTransportDiagnostics,
 } from '../lib/notifyEmail';
 import {isWhatsAppDeliveryConfigured} from '../lib/notifyWhatsApp';
 
@@ -26,7 +26,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === 'GET') {
     res.status(200).json({
       ok: true,
-      emailConfigured: isEmailDeliveryConfigured(),
+      ...getEmailTransportDiagnostics(),
       whatsappConfigured: isWhatsAppDeliveryConfigured(),
     });
     return;

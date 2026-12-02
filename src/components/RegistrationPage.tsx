@@ -29,7 +29,10 @@ export function RegistrationPage({
           </h1>
           <IslamicDivider dark />
           <p className="text-sm sm:text-base text-[#FAF9F5]/80 max-w-2xl mx-auto leading-relaxed">
-            Submit your family rishta particulars securely. Guardian phone numbers are never displayed publicly and are used solely by our senior matchmakers.
+            Submit your family rishta particulars securely. Guardian phone numbers and photos are never displayed publicly.
+          </p>
+          <p className="font-urdu text-lg text-[#E8C86E] mt-2 leading-loose" dir="rtl">
+            نیچے دیا گیا آسان فارم پُر کریں — آپ کی تمام معلومات مکمل طور پر خفیہ رہیں گی۔
           </p>
         </div>
       </section>

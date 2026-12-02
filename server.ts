@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import {
   dispatchBureauRegistrationNotifications,
-  isEmailDeliveryConfigured,
+  getEmailTransportDiagnostics,
 } from './lib/notifyEmail';
 import {isWhatsAppDeliveryConfigured} from './lib/notifyWhatsApp';
 
@@ -18,7 +18,7 @@ async function startServer() {
   app.get('/api/health', (_req, res) => {
     res.json({
       ok: true,
-      emailConfigured: isEmailDeliveryConfigured(),
+      ...getEmailTransportDiagnostics(),
       whatsappConfigured: isWhatsAppDeliveryConfigured(),
     });
   });

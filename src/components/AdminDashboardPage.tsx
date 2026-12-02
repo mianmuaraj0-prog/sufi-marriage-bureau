@@ -2,7 +2,10 @@ import React, {useEffect, useMemo, useState} from 'react';
 import {User, onAuthStateChanged} from 'firebase/auth';
 import {
   Camera,
+  Check,
   CheckCircle2,
+  Copy,
+  ExternalLink,
   Globe,
   Loader2,
   Lock,
@@ -22,6 +25,8 @@ import {
 } from '../types/marriage';
 import {
   ADMIN_EMAIL,
+  FIREBASE_AUTH_SETTINGS_URL,
+  PRODUCTION_VERCEL_DOMAIN,
   auth,
   formatFirebaseAuthError,
   isAuthorizedAdminEmail,
@@ -85,10 +90,12 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
   const [submissions, setSubmissions] = useState<RegistrationSubmission[]>([]);
   const [loadingData, setLoadingData] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
-  const [emailConfigured, setEmailConfigured] = useState<boolean | null>(null);
+  const [emailReady, setEmailReady] = useState<boolean | null>(null);
+  const [hasResendWithoutDomain, setHasResendWithoutDomain] = useState(false);
   const [whatsappConfigured, setWhatsappConfigured] = useState<boolean | null>(
     null
   );
+  const [copiedDomain, setCopiedDomain] = useState(false);
 
   const [genderFilter, setGenderFilter] = useState<'all' | 'bride' | 'groom'>(
     'all'
@@ -116,6 +123,10 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
         if (!active || !cred?.user) return;
         if (cred.user.emailVerified && isAuthorizedAdminEmail(cred.user.email)) {
           onNavigate?.('admin');
+        } else {
+          setAuthError(
+            `Access restricted for ${cred.user.email || 'this account'}. Only ${ADMIN_EMAIL} is authorized.`
+          );
         }
       })
       .catch((err) => {
@@ -164,15 +175,28 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
       .then(
         (
           data: {
+            emailReady?: boolean;
             emailConfigured?: boolean;
+            hasSmtp?: boolean;
+            hasResend?: boolean;
+            hasVerifiedResendFrom?: boolean;
             whatsappConfigured?: boolean;
           } | null
         ) => {
-          if (data && typeof data.emailConfigured === 'boolean') {
-            setEmailConfigured(data.emailConfigured);
-          }
-          if (data && typeof data.whatsappConfigured === 'boolean') {
-            setWhatsappConfigured(data.whatsappConfigured);
+          if (data) {
+            const ready =
+              typeof data.emailReady === 'boolean'
+                ? data.emailReady
+                : Boolean(data.emailConfigured);
+            setEmailReady(ready);
+            setHasResendWithoutDomain(
+              Boolean(
+                data.hasResend && !data.hasVerifiedResendFrom && !data.hasSmtp
+              )
+            );
+            if (typeof data.whatsappConfigured === 'boolean') {
+              setWhatsappConfigured(data.whatsappConfigured);
+            }
           }
         }
       )
@@ -386,9 +410,60 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
             {authError && (
               <div
                 role="alert"
-                className="mt-4 rounded-xl bg-red-50 border border-red-700/20 px-4 py-3 text-xs text-red-800 text-left leading-relaxed"
+                className="mt-4 rounded-xl bg-red-50 border border-red-700/20 px-4 py-3 text-xs text-red-800 text-left leading-relaxed space-y-2.5"
               >
-                {authError}
+                <p>{authError}</p>
+                {authError.includes('unauthorized-domain') && (
+                  <div className="pt-2 border-t border-red-700/15 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const domainToCopy =
+                            typeof window !== 'undefined' &&
+                            window.location.hostname
+                              ? window.location.hostname
+                              : PRODUCTION_VERCEL_DOMAIN;
+                          navigator.clipboard
+                            ?.writeText(domainToCopy)
+                            .then(() => {
+                              setCopiedDomain(true);
+                              window.setTimeout(
+                                () => setCopiedDomain(false),
+                                2000
+                              );
+                            })
+                            .catch(() => undefined);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-red-700/25 text-[#0A2E22] font-semibold hover:bg-[#FAF9F5] cursor-pointer"
+                      >
+                        {copiedDomain ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-700" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                        {copiedDomain
+                          ? 'Domain Copied'
+                          : `Copy ${
+                              typeof window !== 'undefined' &&
+                              window.location.hostname
+                                ? window.location.hostname
+                                : PRODUCTION_VERCEL_DOMAIN
+                            }`}
+                      </button>
+
+                      <a
+                        href={FIREBASE_AUTH_SETTINGS_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0A2E22] text-white font-semibold hover:bg-[#134635]"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5 text-[#E8C86E]" />
+                        Open Firebase Authorized Domains
+                      </a>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -421,6 +496,18 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
                 Having popup trouble? Use Full-Page Redirect Sign-In
               </button>
             )}
+
+            <p className="mt-4 text-[11px] text-[#10241C]/60 leading-relaxed">
+              Vercel Production:{' '}
+              <a
+                href={FIREBASE_AUTH_SETTINGS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[#0A2E22] underline hover:text-[#7A1724]"
+              >
+                Authorize {PRODUCTION_VERCEL_DOMAIN} in Firebase Console
+              </a>
+            </p>
           </div>
         </section>
       </div>
@@ -496,18 +583,18 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            {emailConfigured !== null && (
+            {emailReady !== null && (
               <div
                 className={`px-3.5 py-2 rounded-xl text-xs font-medium border flex items-center gap-2 ${
-                  emailConfigured
+                  emailReady
                     ? 'bg-[#071D15]/70 border-[#E8C86E]/35 text-[#E8C86E]'
                     : 'bg-[#7A1724]/40 border-[#E8C86E]/30 text-[#FAF9F5]'
                 }`}
               >
                 <Mail className="w-3.5 h-3.5 shrink-0" />
-                {emailConfigured
-                  ? 'Auto-Email Active'
-                  : 'Configure Email Env Vars'}
+                {emailReady
+                  ? 'Instant Email Active'
+                  : 'Complete Email Setup'}
               </div>
             )}
             {whatsappConfigured !== null && (
@@ -520,8 +607,8 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
               >
                 <MessageCircle className="w-3.5 h-3.5 shrink-0" />
                 {whatsappConfigured
-                  ? 'Auto-WhatsApp Active (2 Lines)'
-                  : 'Configure WhatsApp API Env'}
+                  ? 'Instant WhatsApp Active (2 Lines)'
+                  : 'Complete WhatsApp Setup'}
               </div>
             )}
             <button
@@ -541,6 +628,28 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
           <div className="rounded-xl bg-[#0A2E22] text-[#FAF9F5] px-4 py-3 text-sm flex items-center gap-2 shadow-md">
             <CheckCircle2 className="w-4 h-4 text-[#E8C86E] shrink-0" />
             <span>{feedbackToast}</span>
+          </div>
+        )}
+
+        {((emailReady === false) || (whatsappConfigured === false)) && (
+          <div className="rounded-2xl bg-[#FAF9F5] border border-[#D8B45A]/60 p-4 sm:p-5 text-xs sm:text-sm text-[#10241C] space-y-2">
+            <div className="font-semibold text-[#0A2E22]">
+              Vercel Instant Notification Setup Needed (Email &amp; WhatsApp)
+            </div>
+            {emailReady === false && (
+              <p className="leading-relaxed text-[#10241C]/80">
+                <strong>Email to {ADMIN_EMAIL}:</strong>{' '}
+                {hasResendWithoutDomain
+                  ? 'Resend API key is set without a verified sender domain. Add a verified RESEND_FROM_EMAIL or set Gmail SMTP_USER + SMTP_PASS (Gmail App Password) in Vercel Environment Variables.'
+                  : 'Add Gmail SMTP_USER + SMTP_PASS (Gmail App Password) or RESEND_API_KEY + RESEND_FROM_EMAIL in Vercel Environment Variables for instant email alerts.'}
+              </p>
+            )}
+            {whatsappConfigured === false && (
+              <p className="leading-relaxed text-[#10241C]/80">
+                <strong>WhatsApp to 0341-6313726 &amp; 0308-8402832:</strong>{' '}
+                Add CALLMEBOT_APIKEY_03416313726 &amp; CALLMEBOT_APIKEY_03088402832 (or WHATSAPP_CLOUD_TOKEN + WHATSAPP_PHONE_NUMBER_ID / ULTRAMSG_INSTANCE_ID + ULTRAMSG_TOKEN) in Vercel Environment Variables so notifications dispatch silently on every form submit.
+              </p>
+            )}
           </div>
         )}
 

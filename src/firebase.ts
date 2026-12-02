@@ -20,6 +20,9 @@ import firebaseConfig from '../firebase-applet-config.json';
 export const ADMIN_EMAIL = 'mianmuaraj0@gmail.com';
 export const NOTIFICATION_EMAIL = 'mianmuaraj0@gmail.com';
 export const ADMIN_EMAILS = ['mianmuaraj0@gmail.com'] as const;
+export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
+export const FIREBASE_AUTH_SETTINGS_URL = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/authentication/settings`;
+export const PRODUCTION_VERCEL_DOMAIN = 'sufi-marriage-bureau.vercel.app';
 
 export function isAuthorizedAdminEmail(email?: string | null): boolean {
   if (!email) return false;
@@ -43,7 +46,7 @@ export function formatFirebaseAuthError(error: unknown): string {
   const hostname =
     typeof window !== 'undefined' && window.location?.hostname
       ? window.location.hostname
-      : 'this domain';
+      : PRODUCTION_VERCEL_DOMAIN;
 
   switch (code) {
     case 'auth/popup-closed-by-user':
@@ -55,7 +58,7 @@ export function formatFirebaseAuthError(error: unknown): string {
         ? 'Your browser blocked the Google Sign-In popup. Please allow popups for this site and try again.'
         : 'Your browser blocked the Google Sign-In popup. Allow popups or use the "Full-Page Redirect Sign-In" button below.';
     case 'auth/unauthorized-domain':
-      return `Domain "${hostname}" is not authorized in Firebase Authentication. Add "${hostname}" under Firebase Console -> Authentication -> Settings -> Authorized domains.`;
+      return `Domain "${hostname}" is not authorized in Firebase Authentication yet (auth/unauthorized-domain). Add "${hostname}" (and "${PRODUCTION_VERCEL_DOMAIN}") in Firebase Console -> Authentication -> Settings -> Authorized domains.`;
     case 'auth/operation-not-allowed':
       return 'Google Sign-In is disabled in Firebase Authentication. Enable the Google provider in Firebase Console -> Authentication -> Sign-in method.';
     case 'auth/operation-not-supported-in-this-environment':
@@ -70,7 +73,7 @@ export function formatFirebaseAuthError(error: unknown): string {
         : 'Browser storage or cookie settings interrupted sign-in. Try the "Full-Page Redirect Sign-In" button below.';
     default:
       if (code) {
-        return `Google Sign-In failed (${code}). Ensure "${hostname}" is an authorized domain and try again.`;
+        return `Google Sign-In failed (${code}). Ensure "${hostname}" is listed under Firebase Authorized domains and try again.`;
       }
       return 'Could not complete Google Sign-In. Please allow popups and try again.';
   }

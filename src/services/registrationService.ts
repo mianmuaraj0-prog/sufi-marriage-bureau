@@ -284,7 +284,7 @@ export async function submitRegistration(
   let emailReason: string | undefined;
 
   const controller = new AbortController();
-  const fetchTimer = setTimeout(() => controller.abort(), 8000);
+  const fetchTimer = setTimeout(() => controller.abort(), 6000);
   try {
     const response = await fetch('/api/notify-registration', {
       method: 'POST',
