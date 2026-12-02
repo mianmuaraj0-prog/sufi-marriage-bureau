@@ -2,19 +2,23 @@ import React, {useState} from 'react';
 import {CheckCircle2, MessageCircle} from 'lucide-react';
 import {
   BUREAU_CONTACTS,
+  DISTRICT_DEFAULT_TEHSIL,
   DISTRICT_VALUES,
-  TEHSIL_VALUES,
   buildWhatsAppUrlFor,
+  getTehsilsForDistrict,
 } from '../data/profiles';
+import {DistrictName} from '../types/marriage';
 
 export function ContactFormCard({idPrefix = 'contact'}: {idPrefix?: string}) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [district, setDistrict] = useState('Faisalabad');
-  const [tehsil, setTehsil] = useState('Khurrianwala');
+  const [district, setDistrict] = useState<DistrictName>('Faisalabad');
+  const [tehsil, setTehsil] = useState<string>('Khurrianwala');
   const [message, setMessage] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
+
+  const availableTehsils = getTehsilsForDistrict(district);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -141,7 +145,11 @@ export function ContactFormCard({idPrefix = 'contact'}: {idPrefix?: string}) {
           <select
             id={`${idPrefix}-district`}
             value={district}
-            onChange={(e) => setDistrict(e.target.value)}
+            onChange={(e) => {
+              const nextDistrict = e.target.value as DistrictName;
+              setDistrict(nextDistrict);
+              setTehsil(DISTRICT_DEFAULT_TEHSIL[nextDistrict]);
+            }}
             className="w-full min-h-[46px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
           >
             {DISTRICT_VALUES.map((d) => (
@@ -165,7 +173,7 @@ export function ContactFormCard({idPrefix = 'contact'}: {idPrefix?: string}) {
             onChange={(e) => setTehsil(e.target.value)}
             className="w-full min-h-[46px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
           >
-            {TEHSIL_VALUES.map((t) => (
+            {availableTehsils.map((t) => (
               <option key={t} value={t}>
                 {t}
               </option>

@@ -1,15 +1,19 @@
 import React from 'react';
-import {MatrimonialProfile, PageId} from '../types/marriage';
+import {MatrimonialProfile, PageId, VillageEntry} from '../types/marriage';
 import {IslamicDivider} from './IslamicOrnament';
 import {RegistrationFormCard} from './RegistrationFormCard';
 import {RevealSection} from './MotionPrimitives';
 
 interface RegistrationPageProps {
+  profiles?: MatrimonialProfile[];
+  registeredVillages?: VillageEntry[];
   onRegisterProfile: (profile: MatrimonialProfile) => void;
   onNavigate: (page: PageId) => void;
 }
 
 export function RegistrationPage({
+  profiles = [],
+  registeredVillages = [],
   onRegisterProfile,
   onNavigate,
 }: RegistrationPageProps) {
@@ -34,6 +38,8 @@ export function RegistrationPage({
         <RevealSection>
           <RegistrationFormCard
             idPrefix="page-reg"
+            profiles={profiles}
+            registeredVillages={registeredVillages}
             onRegisterProfile={onRegisterProfile}
             onNavigate={onNavigate}
           />

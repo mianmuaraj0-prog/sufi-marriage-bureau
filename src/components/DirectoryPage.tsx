@@ -5,20 +5,24 @@ import {
   PageId,
   ProfileGender,
   SearchFilters,
+  VillageEntry,
 } from '../types/marriage';
 import {
   AGE_RANGE_OPTIONS,
   DISTRICT_OPTIONS,
   EDUCATION_OPTIONS,
-  TEHSIL_OPTIONS,
+  getTehsilsForDistrict,
+  getVillagesForFilter,
 } from '../data/profiles';
 import {ProfileCard} from './ProfileCard';
 import {IslamicDivider} from './IslamicOrnament';
 import {StaggerGrid, StaggerItem} from './MotionPrimitives';
+import {VillageFilterDropdown} from './LocationSelector';
 
 interface DirectoryPageProps {
   gender: ProfileGender;
   profiles: MatrimonialProfile[];
+  registeredVillages?: VillageEntry[];
   filters: SearchFilters;
   onFiltersChange: (next: SearchFilters) => void;
   onSelectProfile: (profile: MatrimonialProfile) => void;
@@ -37,6 +41,7 @@ function matchesAgeRange(age: number, range: string): boolean {
 export function DirectoryPage({
   gender,
   profiles,
+  registeredVillages = [],
   filters,
   onFiltersChange,
   onSelectProfile,
@@ -44,8 +49,30 @@ export function DirectoryPage({
 }: DirectoryPageProps) {
   const isBride = gender === 'bride';
 
+  const tehsilOptions = useMemo(
+    () => [
+      'All Tehsils / Cities',
+      ...getTehsilsForDistrict(filters.district),
+    ],
+    [filters.district]
+  );
+
+  const villageOptions = useMemo(
+    () =>
+      getVillagesForFilter(
+        filters.district,
+        filters.tehsil,
+        registeredVillages,
+        profiles
+      ),
+    [filters.district, filters.tehsil, registeredVillages, profiles]
+  );
+
   const filteredProfiles = useMemo(() => {
     const q = filters.query.trim().toLowerCase();
+    const targetVillage = (filters.village || 'All Villages')
+      .trim()
+      .toLowerCase();
     return profiles.filter((p) => {
       if (p.gender !== gender) return false;
       if (
@@ -57,6 +84,12 @@ export function DirectoryPage({
       if (
         filters.tehsil !== 'All Tehsils / Cities' &&
         p.tehsil !== filters.tehsil
+      ) {
+        return false;
+      }
+      if (
+        targetVillage !== 'all villages' &&
+        p.village.trim().toLowerCase() !== targetVillage
       ) {
         return false;
       }
@@ -80,6 +113,7 @@ export function DirectoryPage({
     filters.query.trim() !== '' ||
     filters.district !== 'All Districts' ||
     filters.tehsil !== 'All Tehsils / Cities' ||
+    (filters.village && filters.village !== 'All Villages') ||
     filters.ageRange !== 'All Ages' ||
     filters.education !== 'All Education';
 
@@ -88,6 +122,7 @@ export function DirectoryPage({
       query: '',
       district: 'All Districts',
       tehsil: 'All Tehsils / Cities',
+      village: 'All Villages',
       ageRange: 'All Ages',
       education: 'All Education',
     });
@@ -143,8 +178,8 @@ export function DirectoryPage({
       {/* Advanced Search & Filter Bar */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-7 relative z-10">
         <div className="bg-white border border-[#0A2E22]/15 rounded-2xl p-5 sm:p-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
-            <div className="lg:col-span-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="sm:col-span-2">
               <label
                 htmlFor="directory-search"
                 className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
@@ -164,52 +199,6 @@ export function DirectoryPage({
                   className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl text-[#10241C] placeholder:text-[#10241C]/40 focus:outline-none focus:border-[#0A2E22]"
                 />
               </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="filter-district"
-                className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
-              >
-                District
-              </label>
-              <select
-                id="filter-district"
-                value={filters.district}
-                onChange={(e) =>
-                  onFiltersChange({...filters, district: e.target.value})
-                }
-                className="w-full min-h-[44px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl text-[#10241C] focus:outline-none focus:border-[#0A2E22]"
-              >
-                {DISTRICT_OPTIONS.map((dist) => (
-                  <option key={dist} value={dist}>
-                    {dist}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="filter-tehsil"
-                className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
-              >
-                Tehsil / City
-              </label>
-              <select
-                id="filter-tehsil"
-                value={filters.tehsil}
-                onChange={(e) =>
-                  onFiltersChange({...filters, tehsil: e.target.value})
-                }
-                className="w-full min-h-[44px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl text-[#10241C] focus:outline-none focus:border-[#0A2E22]"
-              >
-                {TEHSIL_OPTIONS.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
             </div>
 
             <div>
@@ -260,6 +249,73 @@ export function DirectoryPage({
                 ))}
               </select>
             </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label
+                htmlFor="filter-district"
+                className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
+              >
+                1. District
+              </label>
+              <select
+                id="filter-district"
+                value={filters.district}
+                onChange={(e) =>
+                  onFiltersChange({
+                    ...filters,
+                    district: e.target.value,
+                    tehsil: 'All Tehsils / Cities',
+                    village: 'All Villages',
+                  })
+                }
+                className="w-full min-h-[44px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl text-[#10241C] focus:outline-none focus:border-[#0A2E22]"
+              >
+                {DISTRICT_OPTIONS.map((dist) => (
+                  <option key={dist} value={dist}>
+                    {dist}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="filter-tehsil"
+                className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
+              >
+                2. Tehsil / City
+              </label>
+              <select
+                id="filter-tehsil"
+                value={filters.tehsil}
+                onChange={(e) =>
+                  onFiltersChange({
+                    ...filters,
+                    tehsil: e.target.value,
+                    village: 'All Villages',
+                  })
+                }
+                className="w-full min-h-[44px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl text-[#10241C] focus:outline-none focus:border-[#0A2E22]"
+              >
+                {tehsilOptions.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <VillageFilterDropdown
+              id="filter-village"
+              label="3. Village / Chak (Searchable)"
+              district={filters.district}
+              tehsil={filters.tehsil}
+              value={filters.village || 'All Villages'}
+              onChange={(village) => onFiltersChange({...filters, village})}
+              villages={villageOptions}
+            />
           </div>
 
           <div className="mt-4 pt-4 border-t border-[#0A2E22]/10 flex flex-wrap items-center justify-between gap-3">

@@ -67,10 +67,19 @@ export interface RegistrationSubmission extends MatrimonialProfile {
   updatedAtMs: number;
 }
 
+export interface VillageEntry {
+  id: string;
+  name: string;
+  district: DistrictName;
+  tehsil: TehsilName;
+  createdAtMs?: number;
+}
+
 export interface SearchFilters {
   query: string;
   district: string;
   tehsil: string;
+  village: string;
   ageRange: string;
   education: string;
 }

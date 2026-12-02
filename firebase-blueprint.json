@@ -325,6 +325,48 @@
         "publishedAt"
       ]
     },
+    "VillageEntry": {
+      "title": "VillageEntry",
+      "description": "Public directory of registered villages and chaks scoped strictly by District and Tehsil/City, containing zero personal data.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "district": {
+          "type": "string",
+          "enum": ["Faisalabad", "Nankana Sahib", "Sheikhupura"]
+        },
+        "tehsil": {
+          "type": "string",
+          "enum": [
+            "Khurrianwala",
+            "Manawala",
+            "Shahkot",
+            "Sangla Hill",
+            "Safdarabad",
+            "Nankana Sahib",
+            "Sheikhupura",
+            "Faisalabad City",
+            "Muridke",
+            "Ferozewala"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "district", "tehsil", "createdAt"]
+    },
     "AdminUser": {
       "title": "AdminUser",
       "description": "Authorized bureau administrator record managed via Firebase console.",
@@ -354,6 +396,12 @@
         "$ref": "#/entities/PublicProfile"
       },
       "description": "Approved, PII-free public bride and groom directory profiles readable by all visitors and managed strictly by the bureau administrator."
+    },
+    "/villages/{villageId}": {
+      "schema": {
+        "$ref": "#/entities/VillageEntry"
+      },
+      "description": "PII-free catalog of user-contributed villages/chaks indexed by District and Tehsil for future searchable dropdown suggestions."
     },
     "/admins/{adminUid}": {
       "schema": {

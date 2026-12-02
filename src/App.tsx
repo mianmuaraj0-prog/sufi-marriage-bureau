@@ -6,6 +6,7 @@ import {
   PageId,
   ProfileGender,
   SearchFilters,
+  VillageEntry,
 } from './types/marriage';
 import {
   BUREAU_CONTACTS,
@@ -25,7 +26,11 @@ import {Footer} from './components/Footer';
 import {OpeningCeremonyIntro} from './components/OpeningCeremonyIntro';
 import {AdminDashboardPage} from './components/AdminDashboardPage';
 import {ErrorBoundary} from './components/ErrorBoundary';
-import {subscribePublicProfiles} from './services/registrationService';
+import {
+  buildVillageDocId,
+  subscribePublicProfiles,
+  subscribeVillages,
+} from './services/registrationService';
 
 const STORAGE_KEY = 'sufi_marriage_custom_profiles_v2';
 
@@ -93,12 +98,16 @@ export default function App() {
   const [publicFirestoreProfiles, setPublicFirestoreProfiles] = useState<
     MatrimonialProfile[]
   >([]);
+  const [registeredVillages, setRegisteredVillages] = useState<VillageEntry[]>(
+    []
+  );
   const [selectedProfile, setSelectedProfile] =
     useState<MatrimonialProfile | null>(null);
   const [filters, setFilters] = useState<SearchFilters>({
     query: '',
     district: 'All Districts',
     tehsil: 'All Tehsils / Cities',
+    village: 'All Villages',
     ageRange: 'All Ages',
     education: 'All Education',
   });
@@ -118,11 +127,18 @@ export default function App() {
   }, [publicFirestoreProfiles, customProfiles]);
 
   useEffect(() => {
-    const unsub = subscribePublicProfiles(
+    const unsubProfiles = subscribePublicProfiles(
       (items) => setPublicFirestoreProfiles(items),
       () => undefined
     );
-    return () => unsub();
+    const unsubVillages = subscribeVillages(
+      (items) => setRegisteredVillages(items),
+      () => undefined
+    );
+    return () => {
+      unsubProfiles();
+      unsubVillages();
+    };
   }, []);
 
   useEffect(() => {
@@ -166,6 +182,37 @@ export default function App() {
   const handleRegisterProfile = (profile: MatrimonialProfile) => {
     const updated = [profile, ...customProfiles];
     setCustomProfiles(updated);
+    const trimmedVillage = profile.village.trim();
+    if (trimmedVillage) {
+      const villageId = buildVillageDocId(
+        profile.district,
+        profile.tehsil,
+        trimmedVillage
+      );
+      setRegisteredVillages((prev) => {
+        if (
+          prev.some(
+            (v) =>
+              v.id === villageId ||
+              (v.district === profile.district &&
+                v.tehsil === profile.tehsil &&
+                v.name.trim().toLowerCase() === trimmedVillage.toLowerCase())
+          )
+        ) {
+          return prev;
+        }
+        return [
+          {
+            id: villageId,
+            name: trimmedVillage,
+            district: profile.district,
+            tehsil: profile.tehsil,
+            createdAtMs: Date.now(),
+          },
+          ...prev,
+        ];
+      });
+    }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
     } catch {
@@ -192,6 +239,7 @@ export default function App() {
             {currentPage === 'home' && (
               <HomePage
                 profiles={allProfiles}
+                registeredVillages={registeredVillages}
                 onSelectProfile={setSelectedProfile}
                 onNavigate={navigate}
                 onQuickSearch={handleQuickSearch}
@@ -203,6 +251,7 @@ export default function App() {
               <DirectoryPage
                 gender="bride"
                 profiles={allProfiles}
+                registeredVillages={registeredVillages}
                 filters={filters}
                 onFiltersChange={setFilters}
                 onSelectProfile={setSelectedProfile}
@@ -214,6 +263,7 @@ export default function App() {
               <DirectoryPage
                 gender="groom"
                 profiles={allProfiles}
+                registeredVillages={registeredVillages}
                 filters={filters}
                 onFiltersChange={setFilters}
                 onSelectProfile={setSelectedProfile}
@@ -223,6 +273,8 @@ export default function App() {
 
             {currentPage === 'register' && (
               <RegistrationPage
+                profiles={allProfiles}
+                registeredVillages={registeredVillages}
                 onRegisterProfile={handleRegisterProfile}
                 onNavigate={navigate}
               />

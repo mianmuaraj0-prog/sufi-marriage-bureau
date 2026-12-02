@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useMemo, useState} from 'react';
 import {
   ArrowRight,
   Phone,
@@ -16,6 +16,7 @@ import {
   PageId,
   ProfileGender,
   SearchFilters,
+  VillageEntry,
 } from '../types/marriage';
 import {
   AGE_RANGE_OPTIONS,
@@ -24,8 +25,9 @@ import {
   DISTRICT_OPTIONS,
   EDUCATION_OPTIONS,
   SUCCESS_STORIES,
-  TEHSIL_OPTIONS,
   buildWhatsAppUrlFor,
+  getTehsilsForDistrict,
+  getVillagesForFilter,
 } from '../data/profiles';
 import {IslamicDivider} from './IslamicOrnament';
 import {
@@ -38,9 +40,11 @@ import {SwipeableProfileTrack} from './SwipeableProfileTrack';
 import {TestimonialsCarousel} from './TestimonialsCarousel';
 import {RegistrationFormCard} from './RegistrationFormCard';
 import {ContactFormCard} from './ContactFormCard';
+import {VillageFilterDropdown} from './LocationSelector';
 
 interface HomePageProps {
   profiles: MatrimonialProfile[];
+  registeredVillages?: VillageEntry[];
   onSelectProfile: (profile: MatrimonialProfile) => void;
   onNavigate: (page: PageId) => void;
   onQuickSearch: (gender: ProfileGender, filters: SearchFilters) => void;
@@ -57,6 +61,7 @@ const HERO_SPARKLES = [
 
 export function HomePage({
   profiles,
+  registeredVillages = [],
   onSelectProfile,
   onNavigate,
   onQuickSearch,
@@ -66,8 +71,19 @@ export function HomePage({
   const [lookingFor, setLookingFor] = useState<ProfileGender>('bride');
   const [district, setDistrict] = useState<string>('All Districts');
   const [tehsil, setTehsil] = useState<string>('All Tehsils / Cities');
+  const [village, setVillage] = useState<string>('All Villages');
   const [ageRange, setAgeRange] = useState<string>('All Ages');
   const [education, setEducation] = useState<string>('All Education');
+
+  const tehsilOptions = useMemo(
+    () => ['All Tehsils / Cities', ...getTehsilsForDistrict(district)],
+    [district]
+  );
+
+  const villageOptions = useMemo(
+    () => getVillagesForFilter(district, tehsil, registeredVillages, profiles),
+    [district, tehsil, registeredVillages, profiles]
+  );
 
   const featuredBrides = profiles.filter((p) => p.gender === 'bride').slice(0, 6);
   const featuredGrooms = profiles.filter((p) => p.gender === 'groom').slice(0, 6);
@@ -78,6 +94,7 @@ export function HomePage({
       query: '',
       district,
       tehsil,
+      village,
       ageRange,
       education,
     });
@@ -270,18 +287,22 @@ export function HomePage({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 items-end">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5 items-end">
               <div>
                 <label
                   htmlFor="home-district"
                   className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
                 >
-                  District
+                  1. District
                 </label>
                 <select
                   id="home-district"
                   value={district}
-                  onChange={(e) => setDistrict(e.target.value)}
+                  onChange={(e) => {
+                    setDistrict(e.target.value);
+                    setTehsil('All Tehsils / Cities');
+                    setVillage('All Villages');
+                  }}
                   className="w-full min-h-[44px] px-3 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl text-[#10241C] focus:outline-none focus:border-[#0A2E22]"
                 >
                   {DISTRICT_OPTIONS.map((d) => (
@@ -297,21 +318,34 @@ export function HomePage({
                   htmlFor="home-tehsil"
                   className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
                 >
-                  Tehsil / City
+                  2. Tehsil / City
                 </label>
                 <select
                   id="home-tehsil"
                   value={tehsil}
-                  onChange={(e) => setTehsil(e.target.value)}
+                  onChange={(e) => {
+                    setTehsil(e.target.value);
+                    setVillage('All Villages');
+                  }}
                   className="w-full min-h-[44px] px-3 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl text-[#10241C] focus:outline-none focus:border-[#0A2E22]"
                 >
-                  {TEHSIL_OPTIONS.map((t) => (
+                  {tehsilOptions.map((t) => (
                     <option key={t} value={t}>
                       {t}
                     </option>
                   ))}
                 </select>
               </div>
+
+              <VillageFilterDropdown
+                id="home-village"
+                label="3. Village / Chak"
+                district={district}
+                tehsil={tehsil}
+                value={village}
+                onChange={setVillage}
+                villages={villageOptions}
+              />
 
               <div>
                 <label
@@ -703,6 +737,8 @@ export function HomePage({
 
           <RegistrationFormCard
             idPrefix="home-reg"
+            profiles={profiles}
+            registeredVillages={registeredVillages}
             onRegisterProfile={onRegisterProfile}
             onNavigate={onNavigate}
           />

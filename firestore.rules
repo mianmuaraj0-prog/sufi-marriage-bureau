@@ -164,6 +164,16 @@ service cloud.firestore {
         && data.publishedAt is timestamp;
     }
 
+    function isValidVillageEntry(data, docId) {
+      return data.keys().hasAll(['id', 'name', 'district', 'tehsil', 'createdAt'])
+        && data.keys().hasOnly(['id', 'name', 'district', 'tehsil', 'createdAt'])
+        && data.id is string && data.id == docId && data.id.size() >= 4 && data.id.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && isValidDistrict(data.district)
+        && isValidTehsil(data.tehsil)
+        && data.createdAt is timestamp;
+    }
+
     match /registrations/{registrationId} {
       allow get: if isValidId(registrationId) && isAdmin();
       allow list: if isVerifiedAdminEmail();
@@ -196,6 +206,16 @@ service cloud.firestore {
         && incoming().id == existing().id
         && incoming().publishedAt == request.time;
       allow delete: if isValidId(profileId) && isAdmin();
+    }
+
+    match /villages/{villageId} {
+      allow get: if isValidId(villageId);
+      allow list: if true;
+      allow create: if isValidId(villageId)
+        && isValidVillageEntry(incoming(), villageId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(villageId) && isAdmin();
     }
 
     match /admins/{adminUid} {

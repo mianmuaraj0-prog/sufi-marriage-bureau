@@ -15,13 +15,11 @@ import {
   PageId,
   ProfileGender,
   TehsilName,
+  VillageEntry,
 } from '../types/marriage';
 import {
   BUREAU_CONTACTS,
-  DISTRICT_DEFAULT_TEHSIL,
-  DISTRICT_VALUES,
   EDUCATION_VALUES,
-  TEHSIL_VALUES,
   buildWhatsAppUrlFor,
 } from '../data/profiles';
 import {NOTIFICATION_EMAIL} from '../firebase';
@@ -29,8 +27,11 @@ import {
   SubmitRegistrationResult,
   submitRegistration,
 } from '../services/registrationService';
+import {LocationSelector} from './LocationSelector';
 
 interface RegistrationFormCardProps {
+  profiles?: MatrimonialProfile[];
+  registeredVillages?: VillageEntry[];
   onRegisterProfile: (profile: MatrimonialProfile) => void;
   onNavigate: (page: PageId) => void;
   idPrefix?: string;
@@ -47,8 +48,8 @@ interface FormState {
   educationDetails: string;
   occupation: string;
   monthlyIncome: string;
-  district: DistrictName;
-  tehsil: TehsilName;
+  district: DistrictName | '';
+  tehsil: TehsilName | '';
   village: string;
   sect: string;
   familyDetails: string;
@@ -69,8 +70,8 @@ const INITIAL_FORM: FormState = {
   educationDetails: '',
   occupation: '',
   monthlyIncome: '',
-  district: 'Faisalabad',
-  tehsil: 'Khurrianwala',
+  district: '',
+  tehsil: '',
   village: '',
   sect: 'Sunni',
   familyDetails: '',
@@ -81,6 +82,8 @@ const INITIAL_FORM: FormState = {
 };
 
 export function RegistrationFormCard({
+  profiles = [],
+  registeredVillages = [],
   onRegisterProfile,
   onNavigate,
   idPrefix = 'reg',
@@ -95,14 +98,6 @@ export function RegistrationFormCard({
     guardianEmail: string;
     result: SubmitRegistrationResult;
   } | null>(null);
-
-  const handleDistrictChange = (nextDistrict: DistrictName) => {
-    setForm((prev) => ({
-      ...prev,
-      district: nextDistrict,
-      tehsil: DISTRICT_DEFAULT_TEHSIL[nextDistrict],
-    }));
-  };
 
   const validate = (): boolean => {
     const nextErrors: Record<string, string> = {};
@@ -127,8 +122,14 @@ export function RegistrationFormCard({
       nextErrors.monthlyIncome =
         'Enter monthly income (e.g. PKR 60,000 or Family Supported).';
     }
+    if (!form.district) {
+      nextErrors.district = 'Please select District.';
+    }
+    if (!form.tehsil) {
+      nextErrors.tehsil = 'Please select Tehsil / City.';
+    }
     if (!form.village.trim()) {
-      nextErrors.village = 'Enter Village / Chak Name or Mohalla.';
+      nextErrors.village = 'Select a village or enter manually.';
     }
     if (form.familyDetails.trim().length < 2) {
       nextErrors.familyDetails =
@@ -187,8 +188,8 @@ export function RegistrationFormCard({
       ...(trimmedEduDetails ? {educationDetails: trimmedEduDetails} : {}),
       occupation: form.occupation.trim().slice(0, 120),
       monthlyIncome: form.monthlyIncome.trim().slice(0, 80),
-      district: form.district,
-      tehsil: form.tehsil,
+      district: form.district as DistrictName,
+      tehsil: form.tehsil as TehsilName,
       village: form.village.trim().slice(0, 120),
       sect: form.sect,
       familyDetails: form.familyDetails.trim().slice(0, 400),
@@ -619,78 +620,50 @@ Guardian Contact: ${guardianPhone}${guardianEmail ? `\nGuardian Email: ${guardia
         </div>
       </div>
 
-      {/* Section 3: Location (District, Tehsil/City, Village / Chak Name) */}
+      {/* Section 3: Smart Cascading Location (District -> Tehsil -> Searchable Village) */}
       <div className="pt-6 border-t border-[#0A2E22]/10">
-        <h3 className="font-display text-2xl font-semibold text-[#0A2E22] mb-4">
-          03. Local Address (Punjab Districts &amp; Villages)
-        </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
-          <div>
-            <label
-              htmlFor={`${idPrefix}-district`}
-              className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
-            >
-              District *
-            </label>
-            <select
-              id={`${idPrefix}-district`}
-              value={form.district}
-              onChange={(e) =>
-                handleDistrictChange(e.target.value as DistrictName)
-              }
-              className="w-full min-h-[46px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
-            >
-              {DISTRICT_VALUES.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor={`${idPrefix}-tehsil`}
-              className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
-            >
-              Tehsil / City *
-            </label>
-            <select
-              id={`${idPrefix}-tehsil`}
-              value={form.tehsil}
-              onChange={(e) =>
-                setForm({...form, tehsil: e.target.value as TehsilName})
-              }
-              className="w-full min-h-[46px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
-            >
-              {TEHSIL_VALUES.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor={`${idPrefix}-village`}
-              className="block text-xs font-semibold text-[#0A2E22] mb-1.5"
-            >
-              Village / Chak Name *
-            </label>
-            <input
-              id={`${idPrefix}-village`}
-              type="text"
-              value={form.village}
-              onChange={(e) => setForm({...form, village: e.target.value})}
-              placeholder="e.g. Chak 103 RB or Village Name"
-              className="w-full min-h-[46px] px-3.5 py-2.5 text-base sm:text-sm bg-[#FAF9F5] border border-[#0A2E22]/15 rounded-xl focus:outline-none focus:border-[#0A2E22]"
-            />
-            {errors.village && (
-              <p className="mt-1 text-xs text-red-700">{errors.village}</p>
-            )}
-          </div>
+        <div className="mb-4">
+          <h3 className="font-display text-2xl font-semibold text-[#0A2E22]">
+            03. Local Address (District → Tehsil → Village)
+          </h3>
+          <p className="text-xs text-[#10241C]/65 mt-1">
+            Select District first, then Tehsil/City, then choose your village from the searchable list or enter a new village to save it automatically.
+          </p>
         </div>
+        <LocationSelector
+          idPrefix={idPrefix}
+          district={form.district}
+          tehsil={form.tehsil}
+          village={form.village}
+          onDistrictChange={(nextDistrict) =>
+            setForm((prev) => ({
+              ...prev,
+              district: nextDistrict,
+              tehsil: '',
+              village: '',
+            }))
+          }
+          onTehsilChange={(nextTehsil) =>
+            setForm((prev) => ({
+              ...prev,
+              tehsil: nextTehsil,
+              village: '',
+            }))
+          }
+          onVillageChange={(nextVillage) =>
+            setForm((prev) => ({
+              ...prev,
+              village: nextVillage,
+            }))
+          }
+          registeredVillages={registeredVillages}
+          profiles={profiles}
+          errors={{
+            district: errors.district,
+            tehsil: errors.tehsil,
+            village: errors.village,
+          }}
+        />
       </div>
 
       {/* Section 4: Family Details, Expectations & Guardian Contact */}

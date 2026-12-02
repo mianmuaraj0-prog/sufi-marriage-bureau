@@ -5,6 +5,7 @@
 2. **Public Approval Separation**: Visitors browsing `publicProfiles/{profileId}` can only read sanitized, admin-published listings that contain zero phone/email PII. Only the verified administrator may create, update, or delete `publicProfiles`.
 3. **Initial State Enforcement**: Publicly submitted `registrations` must start with `status == 'new'`, strict enum validation (`maritalStatus` in `Single/Divorced/Widowed`, `education` in the 7 bureau education tiers, `district` in Faisalabad/Nankana Sahib/Sheikhupura, `tehsil` in the 10 service tehsils/cities), matching path ID (`incoming().id == registrationId`), and server timestamps (`createdAt == request.time`, `updatedAt == request.time`).
 4. **Immutable Creation Metadata**: Once a registration is created, `id` and `createdAt` cannot be modified, and `admins/{adminUid}` cannot be self-written by any client.
+5. **PII-Free Village Catalog**: Public `/villages/{villageId}` documents store only `{ id, name, district, tehsil, createdAt }` with strict enum validation for `district` and `tehsil`, deterministic safe IDs (`^[a-zA-Z0-9_-]+$`), server timestamps (`createdAt == request.time`), no updates (`allow update: if false`), and admin-only deletes.
 
 ## 2. Adversarial Payloads ("Dirty Dozen" Rejected Cases)
 1. **PII Scraping (Unauthenticated Read)**: Unauthenticated `get` or `list` on `/registrations` -> `PERMISSION_DENIED`.
@@ -19,3 +20,5 @@
 10. **Public Directory Hijack**: Non-admin user attempting to write directly to `/publicProfiles/SMB-B903` -> `PERMISSION_DENIED`.
 11. **PII Leak into Public Directory**: Admin/client attempting to write `guardianPhone` into `/publicProfiles/SMB-B904` -> `PERMISSION_DENIED` (`hasOnly` blocks PII fields).
 12. **Admin Privilege Escalation**: Signed-in non-admin user attempting to write `/admins/{theirUid}` -> `PERMISSION_DENIED`.
+13. **Village Tampering / PII Injection**: Attempting to update an existing `/villages/{id}` document, inject extra fields, or use an invalid District/Tehsil -> `PERMISSION_DENIED`.
+

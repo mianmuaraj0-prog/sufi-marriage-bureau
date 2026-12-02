@@ -5,6 +5,7 @@ import {
   SuccessStory,
   TehsilName,
   TestimonialItem,
+  VillageEntry,
 } from '../types/marriage';
 
 export interface BureauContactNumber {
@@ -105,11 +106,221 @@ export const TEHSIL_OPTIONS = [
   ...TEHSIL_VALUES,
 ] as const;
 
+export const DISTRICT_TEHSILS: Record<DistrictName, readonly TehsilName[]> = {
+  Faisalabad: ['Khurrianwala', 'Faisalabad City'],
+  'Nankana Sahib': ['Nankana Sahib', 'Shahkot', 'Sangla Hill'],
+  Sheikhupura: [
+    'Sheikhupura',
+    'Safdarabad',
+    'Manawala',
+    'Muridke',
+    'Ferozewala',
+  ],
+};
+
 export const DISTRICT_DEFAULT_TEHSIL: Record<DistrictName, TehsilName> = {
   Faisalabad: 'Khurrianwala',
   'Nankana Sahib': 'Nankana Sahib',
   Sheikhupura: 'Sheikhupura',
 };
+
+export function getTehsilsForDistrict(district: string): readonly TehsilName[] {
+  if ((DISTRICT_VALUES as readonly string[]).includes(district)) {
+    return DISTRICT_TEHSILS[district as DistrictName];
+  }
+  return TEHSIL_VALUES;
+}
+
+export const SEED_VILLAGES_BY_LOCATION: Record<
+  DistrictName,
+  Partial<Record<TehsilName, readonly string[]>>
+> = {
+  Faisalabad: {
+    Khurrianwala: [
+      'Chak 103 RB',
+      'Chak 266 RB Khurrianwala',
+      'Chak 197 RB',
+      'Chak 100 RB',
+      'Chak 198 RB',
+      'Chak 267 RB',
+    ],
+    'Faisalabad City': [
+      'Ghulam Muhammad Abad',
+      'Madina Town',
+      'Peoples Colony',
+      'Samanabad',
+      'Chak 204 RB',
+      'Dijkot Road Chaks',
+    ],
+  },
+  'Nankana Sahib': {
+    Shahkot: [
+      'Manawala',
+      'Khai',
+      'Chak No 12',
+      'Chak No 45',
+      'Kot Rehmat Khan',
+      'Chak 78 RB Shahkot',
+      'Nawan Pind Chak 82 RB',
+    ],
+    'Nankana Sahib': [
+      'More Khunda / Chak 6 Nankana',
+      'Bucheki',
+      'Warburton',
+      'Syedwala',
+      'Chak 7 Nankana',
+      'Mangtanwala',
+    ],
+    'Sangla Hill': [
+      'Chak 44 RB Sangla',
+      'Chak 42 RB',
+      'Marh Balochan',
+      'Chak 124 RB',
+      'Salooni Jhal',
+    ],
+  },
+  Sheikhupura: {
+    Safdarabad: [
+      'Chak 19 RB Safdarabad',
+      'Khankah Dogran',
+      'Bahaudinpur',
+      'Miranpur',
+      'Kotla Kalan',
+    ],
+    Manawala: [
+      'Chak 12 Manawala',
+      'Manawala Mandi',
+      'Chak 14 Manawala',
+      'Jandiala Sher Khan',
+      'Bhikhi Road',
+    ],
+    Sheikhupura: [
+      'Bhidiana Road Colony',
+      'Feroze Wattwan',
+      'Bhikhi',
+      'Housing Colony',
+      'Chak 16 Sheikhupura',
+    ],
+    Muridke: [
+      'Kot Pindi Das',
+      'Narang Mandi',
+      'Kala Shah Kaku',
+      'Dera Chahal',
+    ],
+    Ferozewala: [
+      'Rachna Town / Chak 44 Ferozewala',
+      'Shahdara Town',
+      'Imamia Colony',
+      'Khanpur',
+    ],
+  },
+};
+
+export function getVillagesForExactLocation(
+  district: string,
+  tehsil: string,
+  registeredVillages: VillageEntry[] = [],
+  profiles: MatrimonialProfile[] = []
+): string[] {
+  if (
+    !district ||
+    !tehsil ||
+    !(DISTRICT_VALUES as readonly string[]).includes(district) ||
+    !(TEHSIL_VALUES as readonly string[]).includes(tehsil)
+  ) {
+    return [];
+  }
+
+  const dist = district as DistrictName;
+  const teh = tehsil as TehsilName;
+  const seen = new Map<string, string>();
+
+  const addName = (raw: string | undefined) => {
+    const cleaned = (raw || '').trim();
+    if (!cleaned || cleaned.toLowerCase() === 'not specified') return;
+    const key = cleaned.toLowerCase();
+    if (!seen.has(key)) {
+      seen.set(key, cleaned);
+    }
+  };
+
+  // 1. Dynamically registered villages from Firestore under (District, Tehsil)
+  for (const v of registeredVillages) {
+    if (v.district === dist && v.tehsil === teh) {
+      addName(v.name);
+    }
+  }
+
+  // 2. Curated seed villages for (District, Tehsil)
+  const seeds = SEED_VILLAGES_BY_LOCATION[dist]?.[teh] || [];
+  for (const s of seeds) {
+    addName(s);
+  }
+
+  // 3. Villages from verified/registered matrimonial profiles matching (District, Tehsil)
+  for (const p of profiles) {
+    if (p.district === dist && p.tehsil === teh) {
+      addName(p.village);
+    }
+  }
+
+  return Array.from(seen.values()).sort((a, b) =>
+    a.localeCompare(b, undefined, {numeric: true, sensitivity: 'base'})
+  );
+}
+
+export function getVillagesForFilter(
+  district: string,
+  tehsil: string,
+  registeredVillages: VillageEntry[] = [],
+  profiles: MatrimonialProfile[] = []
+): string[] {
+  const hasDistrict =
+    Boolean(district) &&
+    district !== 'All Districts' &&
+    (DISTRICT_VALUES as readonly string[]).includes(district);
+  const hasTehsil =
+    Boolean(tehsil) &&
+    tehsil !== 'All Tehsils / Cities' &&
+    (TEHSIL_VALUES as readonly string[]).includes(tehsil);
+
+  const seen = new Map<string, string>();
+  const addName = (raw: string | undefined) => {
+    const cleaned = (raw || '').trim();
+    if (!cleaned || cleaned.toLowerCase() === 'not specified') return;
+    const key = cleaned.toLowerCase();
+    if (!seen.has(key)) {
+      seen.set(key, cleaned);
+    }
+  };
+
+  for (const v of registeredVillages) {
+    if (hasDistrict && v.district !== district) continue;
+    if (hasTehsil && v.tehsil !== tehsil) continue;
+    addName(v.name);
+  }
+
+  for (const d of DISTRICT_VALUES) {
+    if (hasDistrict && d !== district) continue;
+    const byTehsil = SEED_VILLAGES_BY_LOCATION[d] || {};
+    for (const [t, names] of Object.entries(byTehsil)) {
+      if (hasTehsil && t !== tehsil) continue;
+      for (const name of names || []) {
+        addName(name);
+      }
+    }
+  }
+
+  for (const p of profiles) {
+    if (hasDistrict && p.district !== district) continue;
+    if (hasTehsil && p.tehsil !== tehsil) continue;
+    addName(p.village);
+  }
+
+  return Array.from(seen.values()).sort((a, b) =>
+    a.localeCompare(b, undefined, {numeric: true, sensitivity: 'base'})
+  );
+}
 
 export const AGE_RANGE_OPTIONS = [
   'All Ages',

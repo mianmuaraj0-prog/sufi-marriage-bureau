@@ -3,6 +3,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   onSnapshot,
   orderBy,
   query,
@@ -19,6 +20,7 @@ import {
   RegistrationStatus,
   RegistrationSubmission,
   TehsilName,
+  VillageEntry,
 } from '../types/marriage';
 import {OperationType, db, handleFirestoreError} from '../firebase';
 import {DISTRICT_VALUES, EDUCATION_VALUES, TEHSIL_VALUES} from '../data/profiles';
@@ -115,6 +117,116 @@ function mapDocToProfile(
   };
 }
 
+function slugPart(input: string): string {
+  return input
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function stableShortHash(input: string): string {
+  let hash = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+export function buildVillageDocId(
+  district: DistrictName,
+  tehsil: TehsilName,
+  villageName: string
+): string {
+  const normalized = villageName.trim().toLowerCase();
+  const dSlug = slugPart(district) || 'dist';
+  const tSlug = slugPart(tehsil) || 'teh';
+  const vSlug = slugPart(normalized) || `u-${stableShortHash(normalized)}`;
+  const raw = `v_${dSlug}_${tSlug}_${vSlug}`.slice(0, 118);
+  const safe = raw.replace(/[^a-zA-Z0-9_-]/g, '');
+  return safe.length >= 4 ? safe : `v_${stableShortHash(`${district}:${tehsil}:${normalized}`)}`;
+}
+
+export async function ensureVillageRegistered(
+  district: DistrictName,
+  tehsil: TehsilName,
+  villageName: string
+): Promise<VillageEntry | null> {
+  const trimmedName = villageName.trim().slice(0, 120);
+  if (!trimmedName) return null;
+
+  const id = buildVillageDocId(district, tehsil, trimmedName);
+  const docPath = `villages/${id}`;
+  const villageRef = doc(db, 'villages', id);
+
+  try {
+    const existing = await getDoc(villageRef);
+    if (existing.exists()) {
+      const d = existing.data();
+      return {
+        id: String(d.id || id),
+        name: String(d.name || trimmedName),
+        district: normalizeDistrict(d.district),
+        tehsil: normalizeTehsil(d.tehsil),
+        createdAtMs: timestampToMs(d.createdAt),
+      };
+    }
+
+    await setDoc(villageRef, {
+      id,
+      name: trimmedName,
+      district,
+      tehsil,
+      createdAt: serverTimestamp(),
+    });
+
+    return {
+      id,
+      name: trimmedName,
+      district,
+      tehsil,
+      createdAtMs: Date.now(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, docPath);
+    return null;
+  }
+}
+
+export function subscribeVillages(
+  onUpdate: (villages: VillageEntry[]) => void,
+  onError?: (err: Error) => void
+) {
+  const path = 'villages';
+  const q = query(collection(db, path), orderBy('createdAt', 'desc'));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items: VillageEntry[] = snapshot.docs.map((docSnap) => {
+        const d = docSnap.data();
+        return {
+          id: String(d.id || docSnap.id),
+          name: String(d.name || ''),
+          district: normalizeDistrict(d.district),
+          tehsil: normalizeTehsil(d.tehsil),
+          createdAtMs: timestampToMs(d.createdAt),
+        };
+      });
+      onUpdate(items);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        if (onError && wrapped instanceof Error) {
+          onError(wrapped);
+        }
+      }
+    }
+  );
+}
+
 export async function submitRegistration(
   input: SubmitRegistrationInput
 ): Promise<SubmitRegistrationResult> {
@@ -197,6 +309,13 @@ export async function submitRegistration(
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, docPath);
   }
+
+  // Persist the village under (District, Tehsil) so future registrations list it automatically
+  await ensureVillageRegistered(
+    profile.district,
+    profile.tehsil,
+    profile.village
+  ).catch(() => null);
 
   return {
     emailDelivered,
