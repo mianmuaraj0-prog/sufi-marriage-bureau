@@ -132,7 +132,7 @@ export function HomePage({
             src="/src/assets/images/hero_couple_silhouette_1796148968975.jpg"
             alt="Silhouette of a happy Pakistani Muslim wedding couple standing beneath a golden Islamic archway"
             referrerPolicy="no-referrer"
-            fetchPriority="high"
+            {...({fetchpriority: 'high'} as Record<string, string>)}
             decoding="async"
             onError={() => setHeroImgError(true)}
             className="absolute inset-0 w-full h-full object-cover object-center opacity-65"
