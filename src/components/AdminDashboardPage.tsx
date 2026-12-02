@@ -16,14 +16,19 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
+  PageId,
   RegistrationStatus,
   RegistrationSubmission,
 } from '../types/marriage';
 import {
-  ADMIN_EMAILS,
+  ADMIN_EMAIL,
   auth,
+  formatFirebaseAuthError,
   isAuthorizedAdminEmail,
+  isInsideIframe,
+  resolveGoogleRedirectResult,
   signInWithAdminGoogle,
+  signInWithAdminGoogleRedirect,
   signOutAdmin,
 } from '../firebase';
 import {DISTRICT_VALUES, EDUCATION_LABELS} from '../data/profiles';
@@ -36,6 +41,10 @@ import {
 } from '../services/registrationService';
 import {IslamicDivider} from './IslamicOrnament';
 import {SearchableDropdown} from './LocationSelector';
+
+interface AdminDashboardPageProps {
+  onNavigate?: (page: PageId) => void;
+}
 
 const STATUS_BADGE: Record<
   RegistrationStatus,
@@ -67,7 +76,7 @@ function toWhatsAppDigits(phone: string): string {
   return `92${digits}`;
 }
 
-export function AdminDashboardPage() {
+export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
@@ -101,12 +110,29 @@ export function AdminDashboardPage() {
   );
 
   useEffect(() => {
+    let active = true;
+    resolveGoogleRedirectResult()
+      .then((cred) => {
+        if (!active || !cred?.user) return;
+        if (cred.user.emailVerified && isAuthorizedAdminEmail(cred.user.email)) {
+          onNavigate?.('admin');
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        console.error('Google redirect sign-in error:', err);
+        setAuthError(formatFirebaseAuthError(err));
+      });
+
     const unsub = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
     });
-    return () => unsub();
-  }, []);
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [onNavigate]);
 
   useEffect(() => {
     if (!authReady || !isAuthorizedAdmin) {
@@ -209,10 +235,55 @@ export function AdminDashboardPage() {
     setAuthBusy(true);
     setAuthError(null);
     try {
-      await signInWithAdminGoogle();
+      const cred = await signInWithAdminGoogle();
+      if (cred?.user) {
+        if (
+          cred.user.emailVerified &&
+          isAuthorizedAdminEmail(cred.user.email)
+        ) {
+          onNavigate?.('admin');
+        } else {
+          setAuthError(
+            `Access restricted for ${cred.user.email || 'this account'}. Only ${ADMIN_EMAIL} is authorized.`
+          );
+        }
+      }
     } catch (err) {
       console.error('Admin sign-in error:', err);
-      setAuthError('Sign-in was cancelled or blocked. Please try again.');
+      setAuthError(formatFirebaseAuthError(err));
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleRedirectSignIn = async () => {
+    setAuthBusy(true);
+    setAuthError(null);
+    try {
+      await signInWithAdminGoogleRedirect();
+    } catch (err) {
+      console.error('Admin redirect sign-in error:', err);
+      setAuthError(formatFirebaseAuthError(err));
+      setAuthBusy(false);
+    }
+  };
+
+  const handleSwitchAccount = async () => {
+    setAuthBusy(true);
+    setAuthError(null);
+    try {
+      await signOutAdmin();
+      const cred = await signInWithAdminGoogle();
+      if (
+        cred?.user &&
+        cred.user.emailVerified &&
+        isAuthorizedAdminEmail(cred.user.email)
+      ) {
+        onNavigate?.('admin');
+      }
+    } catch (err) {
+      console.error('Switch account error:', err);
+      setAuthError(formatFirebaseAuthError(err));
     } finally {
       setAuthBusy(false);
     }
@@ -307,15 +378,16 @@ export function AdminDashboardPage() {
               Administrator Sign-In
             </h2>
             <p className="mt-2 text-sm text-[#10241C]/75 leading-relaxed">
-              Sign in with your authorized bureau email (
-              <span className="font-semibold text-[#0A2E22]">
-                {ADMIN_EMAILS.join(' or ')}
-              </span>
-              ) to access all submitted bride and groom profiles.
+              Sign in with the authorized administrator Google account (
+              <span className="font-semibold text-[#0A2E22]">{ADMIN_EMAIL}</span>
+              ) to access submitted bride and groom dossiers.
             </p>
 
             {authError && (
-              <div className="mt-4 rounded-xl bg-red-50 border border-red-700/20 px-4 py-2.5 text-xs text-red-800">
+              <div
+                role="alert"
+                className="mt-4 rounded-xl bg-red-50 border border-red-700/20 px-4 py-3 text-xs text-red-800 text-left leading-relaxed"
+              >
                 {authError}
               </div>
             )}
@@ -338,6 +410,17 @@ export function AdminDashboardPage() {
                 </>
               )}
             </button>
+
+            {!isInsideIframe() && (
+              <button
+                type="button"
+                onClick={handleRedirectSignIn}
+                disabled={authBusy}
+                className="mt-3 w-full min-h-[44px] inline-flex items-center justify-center px-5 text-xs font-semibold text-[#0A2E22] border border-[#0A2E22]/25 hover:bg-[#0A2E22]/5 disabled:opacity-60 rounded-xl transition-colors cursor-pointer"
+              >
+                Having popup trouble? Use Full-Page Redirect Sign-In
+              </button>
+            )}
           </div>
         </section>
       </div>
@@ -353,16 +436,43 @@ export function AdminDashboardPage() {
             Access Restricted
           </h1>
           <p className="mt-2 text-sm text-[#10241C]/75 leading-relaxed">
-            Signed in as <strong>{user.email}</strong>. Only authorized administrator accounts (<strong>{ADMIN_EMAILS.join(', ')}</strong>) may view confidential submitted registrations.
+            Signed in as <strong>{user.email || 'Unknown Account'}</strong>
+            {!user.emailVerified ? ' (unverified email)' : ''}. Only the authorized administrator account (<strong>{ADMIN_EMAIL}</strong>) may view confidential submitted registrations.
           </p>
-          <button
-            type="button"
-            onClick={() => signOutAdmin()}
-            className="mt-6 w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold text-[#7A1724] border border-[#7A1724]/30 hover:bg-[#7A1724]/5 rounded-xl cursor-pointer"
-          >
-            <LogOut className="w-4 h-4" />
-            Sign Out &amp; Switch Account
-          </button>
+
+          {authError && (
+            <div
+              role="alert"
+              className="mt-4 rounded-xl bg-red-50 border border-red-700/20 px-4 py-2.5 text-xs text-red-800 text-left"
+            >
+              {authError}
+            </div>
+          )}
+
+          <div className="mt-6 space-y-2.5">
+            <button
+              type="button"
+              disabled={authBusy}
+              onClick={handleSwitchAccount}
+              className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold text-white bg-[#0A2E22] hover:bg-[#134635] disabled:opacity-60 rounded-xl cursor-pointer"
+            >
+              {authBusy ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <ShieldCheck className="w-4 h-4 text-[#E8C86E]" />
+              )}
+              Switch to {ADMIN_EMAIL}
+            </button>
+            <button
+              type="button"
+              disabled={authBusy}
+              onClick={() => signOutAdmin()}
+              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold text-[#7A1724] border border-[#7A1724]/30 hover:bg-[#7A1724]/5 rounded-xl cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+              Sign Out
+            </button>
+          </div>
         </div>
       </div>
     );

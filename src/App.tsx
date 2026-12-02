@@ -67,9 +67,14 @@ const PAGE_TO_PATH: Record<PageId, string> = {
   admin: '/admin',
 };
 
+function normalizePathname(pathname: string): string {
+  const trimmed = pathname.replace(/\/+$/, '');
+  return trimmed || '/';
+}
+
 function getInitialPage(): PageId {
   if (typeof window === 'undefined') return 'home';
-  return PATH_TO_PAGE[window.location.pathname] ?? 'home';
+  return PATH_TO_PAGE[normalizePathname(window.location.pathname)] ?? 'home';
 }
 
 export default function App() {
@@ -155,7 +160,9 @@ export default function App() {
 
   useEffect(() => {
     const onPopState = () => {
-      setCurrentPage(PATH_TO_PAGE[window.location.pathname] ?? 'home');
+      setCurrentPage(
+        PATH_TO_PAGE[normalizePathname(window.location.pathname)] ?? 'home'
+      );
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -294,7 +301,9 @@ export default function App() {
 
             {currentPage === 'contact' && <ContactPage />}
 
-            {currentPage === 'admin' && <AdminDashboardPage />}
+            {currentPage === 'admin' && (
+              <AdminDashboardPage onNavigate={navigate} />
+            )}
           </main>
 
           <Footer onNavigate={navigate} onReplayIntro={handleReplayIntro} />
