@@ -20,7 +20,7 @@ const LEADERSHIP_PROFILES: readonly LeaderProfile[] = [
     designationUrdu: 'بانی و چیف ایگزیکٹو آفیسر',
     urduBio:
       'Sufi Marriage Bureau کے بانی اور چیف ایگزیکٹو آفیسر۔ کئی سالوں سے خاندانی اور معاشرتی اقدار کو مدنظر رکھتے ہوئے مناسب رشتوں کے انتخاب اور بااعتماد میچ میکنگ کی خدمات فراہم کر رہے ہیں۔',
-    image: '/src/assets/images/leader_sufi_shafique_1796207353471.jpg',
+    image: '/src/assets/images/hd_sufi_shafique_1796322088993.jpg',
     initials: 'SS',
   },
   {
@@ -30,7 +30,7 @@ const LEADERSHIP_PROFILES: readonly LeaderProfile[] = [
     designationUrdu: 'ڈائریکٹر آپریشنز و ڈیجیٹل مینجمنٹ',
     urduBio:
       'ویب سائٹ مینجمنٹ، آن لائن رجسٹریشن، پروفائل ویریفیکیشن، کسٹمر سپورٹ اور ڈیجیٹل آپریشنز کے نگران۔ جدید ٹیکنالوجی کے ذریعے رشتہ تلاش کرنے کے عمل کو آسان، محفوظ اور مؤثر بنانے پر کام کر رہے ہیں۔',
-    image: '/src/assets/images/leader_mian_muaraj_1796207354885.jpg',
+    image: '/src/assets/images/hd_mian_muaraj_1796322088397.jpg',
     initials: 'MS',
   },
 ] as const;
