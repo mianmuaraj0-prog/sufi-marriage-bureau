@@ -44,24 +44,21 @@ export interface SubmitRegistrationResult {
   emailReason?: string;
 }
 
-export function generateUniqueRegistrationId(gender: ProfileGender): string {
-  const prefix = gender === 'bride' ? 'SMB-B' : 'SMB-G';
-  const timeCode = Date.now().toString(36).toUpperCase().slice(-5);
-  let randCode = '';
+export function generateUniqueRegistrationId(_gender?: ProfileGender): string {
+  const year = new Date().getFullYear();
+  let numericSuffix = '';
   if (
     typeof globalThis !== 'undefined' &&
     globalThis.crypto &&
-    typeof globalThis.crypto.randomUUID === 'function'
+    typeof globalThis.crypto.getRandomValues === 'function'
   ) {
-    randCode = globalThis.crypto
-      .randomUUID()
-      .replace(/-/g, '')
-      .slice(0, 6)
-      .toUpperCase();
+    const buf = new Uint32Array(1);
+    globalThis.crypto.getRandomValues(buf);
+    numericSuffix = String((buf[0] % 900000) + 100000);
   } else {
-    randCode = Math.random().toString(36).slice(2, 8).toUpperCase();
+    numericSuffix = String(Math.floor(100000 + Math.random() * 900000));
   }
-  return `${prefix}-${timeCode}-${randCode}`.slice(0, 24);
+  return `SMB-${year}-${numericSuffix}`;
 }
 
 function timestampToMs(val: unknown): number {
@@ -528,6 +525,57 @@ export function subscribePublicProfiles(
   );
 }
 
+function mapDocToSubmission(
+  d: Record<string, unknown>,
+  docId: string
+): RegistrationSubmission {
+  const base = mapDocToProfile(d, docId);
+  return {
+    ...base,
+    isNewSubmission: true,
+    guardianPhone: String(d.guardianPhone || ''),
+    whatsappNumber: String(d.whatsappNumber || d.guardianPhone || ''),
+    guardianEmail: d.guardianEmail ? String(d.guardianEmail) : undefined,
+    photoDataUrl:
+      typeof d.photoDataUrl === 'string' &&
+      /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(
+        d.photoDataUrl
+      )
+        ? d.photoDataUrl
+        : undefined,
+    status: (d.status as RegistrationStatus) || 'new',
+    emailNotificationStatus:
+      (d.emailNotificationStatus as EmailNotificationStatus) ||
+      'pending_config',
+    whatsappNotificationStatus:
+      (d.whatsappNotificationStatus as WhatsappNotificationStatus) ||
+      'pending_config',
+    adminNotes: d.adminNotes ? String(d.adminNotes) : undefined,
+    createdAtMs: timestampToMs(d.createdAt),
+    updatedAtMs: timestampToMs(d.updatedAt),
+  };
+}
+
+export async function getRegistrationById(
+  id: string
+): Promise<RegistrationSubmission | null> {
+  const cleanId = id.trim();
+  if (!/^[a-zA-Z0-9_-]{4,128}$/.test(cleanId)) return null;
+  const docSnap = await getDoc(doc(db, 'registrations', cleanId));
+  if (!docSnap.exists()) return null;
+  return mapDocToSubmission(docSnap.data(), docSnap.id);
+}
+
+export async function getPublicProfileById(
+  id: string
+): Promise<MatrimonialProfile | null> {
+  const cleanId = id.trim();
+  if (!/^[a-zA-Z0-9_-]{4,128}$/.test(cleanId)) return null;
+  const docSnap = await getDoc(doc(db, 'publicProfiles', cleanId));
+  if (!docSnap.exists()) return null;
+  return mapDocToProfile(docSnap.data(), docSnap.id);
+}
+
 export function subscribeAllRegistrations(
   onUpdate: (items: RegistrationSubmission[]) => void,
   onError?: (err: Error) => void
@@ -537,34 +585,9 @@ export function subscribeAllRegistrations(
   return onSnapshot(
     q,
     (snapshot) => {
-      const items: RegistrationSubmission[] = snapshot.docs.map((docSnap) => {
-        const d = docSnap.data();
-        const base = mapDocToProfile(d, docSnap.id);
-        return {
-          ...base,
-          isNewSubmission: true,
-          guardianPhone: String(d.guardianPhone || ''),
-          whatsappNumber: String(d.whatsappNumber || d.guardianPhone || ''),
-          guardianEmail: d.guardianEmail ? String(d.guardianEmail) : undefined,
-          photoDataUrl:
-            typeof d.photoDataUrl === 'string' &&
-            /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(
-              d.photoDataUrl
-            )
-              ? d.photoDataUrl
-              : undefined,
-          status: (d.status as RegistrationStatus) || 'new',
-          emailNotificationStatus:
-            (d.emailNotificationStatus as EmailNotificationStatus) ||
-            'pending_config',
-          whatsappNotificationStatus:
-            (d.whatsappNotificationStatus as WhatsappNotificationStatus) ||
-            'pending_config',
-          adminNotes: d.adminNotes ? String(d.adminNotes) : undefined,
-          createdAtMs: timestampToMs(d.createdAt),
-          updatedAtMs: timestampToMs(d.updatedAt),
-        };
-      });
+      const items: RegistrationSubmission[] = snapshot.docs.map((docSnap) =>
+        mapDocToSubmission(docSnap.data(), docSnap.id)
+      );
       onUpdate(items);
     },
     (error) => {

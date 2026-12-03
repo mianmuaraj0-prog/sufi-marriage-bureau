@@ -10,7 +10,7 @@ interface FooterProps {
 
 export function Footer({onNavigate, onReplayIntro}: FooterProps) {
   return (
-    <footer className="bg-[#071D15] text-[#FAF9F5] border-t border-[#E8C86E]/25">
+    <footer className="print:hidden bg-[#071D15] text-[#FAF9F5] border-t border-[#E8C86E]/25">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 pb-10 border-b border-white/10">
           {/* Brand */}

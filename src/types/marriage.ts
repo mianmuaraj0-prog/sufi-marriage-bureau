@@ -6,7 +6,8 @@ export type PageId =
   | 'stories'
   | 'about'
   | 'contact'
-  | 'admin';
+  | 'admin'
+  | 'profile';
 
 export type RegistrationStatus = 'new' | 'reviewed' | 'approved' | 'archived';
 export type EmailNotificationStatus = 'sent' | 'pending_config' | 'failed';

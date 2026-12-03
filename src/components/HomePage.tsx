@@ -47,6 +47,7 @@ import {RegistrationFormCard} from './RegistrationFormCard';
 import {ContactFormCard} from './ContactFormCard';
 import {SearchableDropdown, VillageFilterDropdown} from './LocationSelector';
 import {LeadershipSection} from './LeadershipSection';
+import type {SessionSubmittedProfile} from './ProfileDetailPage';
 
 interface HomePageProps {
   profiles: MatrimonialProfile[];
@@ -55,6 +56,11 @@ interface HomePageProps {
   onNavigate: (page: PageId) => void;
   onQuickSearch: (gender: ProfileGender, filters: SearchFilters) => void;
   onRegisterProfile: (profile: MatrimonialProfile) => void;
+  onViewProfile?: (
+    profileId: string,
+    sessionPreview?: SessionSubmittedProfile,
+    options?: {autoPrint?: boolean}
+  ) => void;
 }
 
 const HERO_SPARKLES = [
@@ -72,6 +78,7 @@ export function HomePage({
   onNavigate,
   onQuickSearch,
   onRegisterProfile,
+  onViewProfile,
 }: HomePageProps) {
   const [heroImgError, setHeroImgError] = useState(false);
   const [lookingFor, setLookingFor] = useState<ProfileGender>('bride');
@@ -776,6 +783,7 @@ export function HomePage({
             registeredVillages={registeredVillages}
             onRegisterProfile={onRegisterProfile}
             onNavigate={onNavigate}
+            onViewProfile={onViewProfile}
           />
         </RevealSection>
       </section>

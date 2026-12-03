@@ -1,6 +1,6 @@
 import React, {useEffect} from 'react';
 import {AnimatePresence, motion} from 'motion/react';
-import {X, Phone, MessageCircle, ShieldCheck} from 'lucide-react';
+import {X, Phone, MessageCircle, ShieldCheck, Eye, Printer, Download} from 'lucide-react';
 import {MatrimonialProfile} from '../types/marriage';
 import {
   BUREAU_CALL_CONTACTS,
@@ -9,13 +9,24 @@ import {
   buildWhatsAppUrlFor,
 } from '../data/profiles';
 import {IslamicCrest} from './IslamicOrnament';
+import {downloadProfilePdf} from '../utils/profilePdf';
+import type {SessionSubmittedProfile} from './ProfileDetailPage';
 
 interface ProfileModalProps {
   profile: MatrimonialProfile | null;
   onClose: () => void;
+  onViewProfile?: (
+    profileId: string,
+    sessionPreview?: SessionSubmittedProfile,
+    options?: {autoPrint?: boolean}
+  ) => void;
 }
 
-export function ProfileModal({profile, onClose}: ProfileModalProps) {
+export function ProfileModal({
+  profile,
+  onClose,
+  onViewProfile,
+}: ProfileModalProps) {
   useEffect(() => {
     if (!profile) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -202,8 +213,50 @@ export function ProfileModal({profile, onClose}: ProfileModalProps) {
               </div>
             </div>
 
-            {/* Footer Actions — Call + WhatsApp (0341 & 0308) + Business WhatsApp Only (0342-7314611) */}
+            {/* Footer Actions — View Profile / Print / PDF + Bureau Call & WhatsApp */}
             <div className="px-5 sm:px-6 py-4 bg-white border-t border-[#0A2E22]/10 space-y-2.5">
+              <div className="grid grid-cols-3 gap-2">
+                {onViewProfile && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targetId = profile.id;
+                      onClose();
+                      onViewProfile(targetId);
+                    }}
+                    className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-2.5 text-xs font-semibold text-[#0A2E22] bg-[#FAF9F5] border border-[#0A2E22]/20 hover:bg-[#0A2E22]/5 rounded-xl cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5 text-[#7A1724] shrink-0" />
+                    <span>View Profile</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetId = profile.id;
+                    onClose();
+                    if (onViewProfile) {
+                      onViewProfile(targetId, undefined, {autoPrint: true});
+                    } else {
+                      window.print();
+                    }
+                  }}
+                  className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-2.5 text-xs font-semibold text-[#0A2E22] bg-[#FAF9F5] border border-[#0A2E22]/20 hover:bg-[#0A2E22]/5 rounded-xl cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5 text-[#7A1724] shrink-0" />
+                  <span>Print</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => downloadProfilePdf(profile)}
+                  className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 px-2.5 text-xs font-semibold text-[#071D15] bg-[#E8C86E] hover:bg-[#D8B45A] rounded-xl cursor-pointer ${
+                    onViewProfile ? '' : 'col-span-2'
+                  }`}
+                >
+                  <Download className="w-3.5 h-3.5 shrink-0" />
+                  <span>Download PDF</span>
+                </button>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {BUREAU_CONTACTS.map((c) => (
                   <a

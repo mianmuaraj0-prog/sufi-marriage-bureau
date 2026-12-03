@@ -37,6 +37,25 @@ export interface EmailNotificationResult {
 }
 
 export const DEFAULT_ADMIN_EMAIL = 'mianmuaraj0@gmail.com';
+export const DEFAULT_PUBLIC_SITE_URL = 'https://sufi-marriage-bureau.vercel.app';
+
+export function resolvePublicSiteUrl(): string {
+  const candidates = [
+    process.env.PUBLIC_SITE_URL,
+    process.env.NEXT_PUBLIC_SITE_URL,
+  ];
+  for (const raw of candidates) {
+    const trimmed = raw?.trim().replace(/\/+$/, '');
+    if (trimmed && /^https?:\/\/[a-zA-Z0-9.-]+(:\d+)?$/.test(trimmed)) {
+      return trimmed;
+    }
+  }
+  return DEFAULT_PUBLIC_SITE_URL;
+}
+
+export function buildProfileUrl(id: string): string {
+  return `${resolvePublicSiteUrl()}/profile/${encodeURIComponent(id)}`;
+}
 
 export function resolveAdminNotificationEmail(): string {
   const candidate = process.env.ADMIN_NOTIFICATION_EMAIL?.trim() || '';
@@ -194,6 +213,7 @@ export async function sendRegistrationNotificationEmail(
 
   const recipientEmail = resolveAdminNotificationEmail();
   const genderLabel = payload.gender === 'bride' ? 'Bride Profile' : 'Groom Profile';
+  const profileUrl = buildProfileUrl(payload.id);
   const waDigits = toWhatsAppDigits(payload.whatsappNumber);
   const replyWaText = encodeURIComponent(
     `Assalam-o-Alaikum, this is Sufi Marriage Bureau regarding your registered profile ${payload.id} (${payload.displayName}).`
@@ -203,8 +223,9 @@ export async function sendRegistrationNotificationEmail(
   const subject = `New ${genderLabel} Registered: ${payload.id} — ${payload.displayName} (${payload.tehsil}, ${payload.district})`;
 
   const textBody = [
-    `Sufi Marriage Bureau — New Registration Alert`,
+    `نیا رشتہ موصول ہوا — Sufi Marriage Bureau`,
     `================================================`,
+    `View Profile: ${profileUrl}`,
     `Registration ID: ${payload.id}`,
     `Category: ${genderLabel}`,
     `Name: ${payload.displayName}`,
@@ -233,10 +254,14 @@ export async function sendRegistrationNotificationEmail(
     <div style="background: #071D15; color: #FAF9F5; padding: 24px 28px; border-bottom: 3px solid #E8C86E;">
       <p style="margin: 0; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #E8C86E;">Sufi Marriage Bureau Punjab</p>
       <h1 style="margin: 6px 0 0; font-size: 22px; font-weight: 600;">New ${escapeHtml(genderLabel)} Submitted (${escapeHtml(payload.id)})</h1>
+      <p style="margin: 14px 0 0;">
+        <a href="${escapeHtml(profileUrl)}" style="display: inline-block; background: #E8C86E; color: #071D15; padding: 10px 18px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 14px;">View Full Profile &amp; Print / PDF</a>
+      </p>
     </div>
     <div style="padding: 24px 28px; color: #10241C; font-size: 14px; line-height: 1.6;">
       <table style="width: 100%; border-collapse: collapse;">
         <tr><td style="padding: 6px 0; color: #556; width: 170px;"><strong>Registration ID</strong></td><td>${escapeHtml(payload.id)}</td></tr>
+        <tr><td style="padding: 6px 0; color: #556;"><strong>Profile Link</strong></td><td><a href="${escapeHtml(profileUrl)}" style="color: #0A2E22; font-weight: bold;">${escapeHtml(profileUrl)}</a></td></tr>
         <tr><td style="padding: 6px 0; color: #556;"><strong>Name</strong></td><td>${escapeHtml(payload.displayName)}</td></tr>
         <tr><td style="padding: 6px 0; color: #556;"><strong>Caste &amp; Sect</strong></td><td>${escapeHtml(payload.caste)} (${escapeHtml(payload.sect)})</td></tr>
         <tr><td style="padding: 6px 0; color: #556;"><strong>Age &amp; Height</strong></td><td>${escapeHtml(payload.age)} years | ${escapeHtml(payload.height)}</td></tr>
@@ -265,7 +290,8 @@ export async function sendRegistrationNotificationEmail(
         <p style="margin: 4px 0 0; font-size: 15px; font-weight: bold;">WhatsApp Number: ${escapeHtml(payload.whatsappNumber)}</p>
         ${payload.guardianEmail ? `<p style="margin: 4px 0 0; font-size: 13px;">Email: ${escapeHtml(payload.guardianEmail)}</p>` : ''}
         <p style="margin: 14px 0 0;">
-          <a href="${escapeHtml(replyWaUrl)}" style="display: inline-block; background: #E8C86E; color: #071D15; padding: 10px 16px; border-radius: 6px; text-decoration: none; font-weight: bold;">Message on WhatsApp</a>
+          <a href="${escapeHtml(replyWaUrl)}" style="display: inline-block; background: #E8C86E; color: #071D15; padding: 10px 16px; border-radius: 6px; text-decoration: none; font-weight: bold; margin-right: 8px;">Message on WhatsApp</a>
+          <a href="${escapeHtml(profileUrl)}" style="display: inline-block; border: 1px solid #E8C86E; color: #E8C86E; padding: 9px 15px; border-radius: 6px; text-decoration: none; font-weight: bold;">View Profile</a>
         </p>
       </div>
     </div>

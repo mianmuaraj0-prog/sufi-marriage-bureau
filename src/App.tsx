@@ -25,6 +25,10 @@ import {ProfileModal} from './components/ProfileModal';
 import {Footer} from './components/Footer';
 import {OpeningCeremonyIntro} from './components/OpeningCeremonyIntro';
 import {AdminDashboardPage} from './components/AdminDashboardPage';
+import {
+  ProfileDetailPage,
+  SessionSubmittedProfile,
+} from './components/ProfileDetailPage';
 import {ErrorBoundary} from './components/ErrorBoundary';
 import {
   buildVillageDocId,
@@ -47,6 +51,7 @@ const PAGE_TITLES: Record<PageId, string> = {
   about: 'About Us — Sufi Marriage Bureau Punjab',
   contact: 'Contact Us — Sufi Marriage Bureau Punjab',
   admin: 'Admin Dashboard — Sufi Marriage Bureau Punjab',
+  profile: 'Candidate Profile Dossier — Sufi Marriage Bureau Punjab',
 };
 
 const PATH_TO_PAGE: Record<string, PageId> = {
@@ -60,7 +65,7 @@ const PATH_TO_PAGE: Record<string, PageId> = {
   '/admin': 'admin',
 };
 
-const PAGE_TO_PATH: Record<PageId, string> = {
+const PAGE_TO_PATH: Record<Exclude<PageId, 'profile'>, string> = {
   home: '/',
   brides: '/brides',
   grooms: '/grooms',
@@ -76,14 +81,37 @@ function normalizePathname(pathname: string): string {
   return trimmed || '/';
 }
 
-function getInitialPage(): PageId {
-  if (typeof window === 'undefined') return 'home';
-  return PATH_TO_PAGE[normalizePathname(window.location.pathname)] ?? 'home';
+function parseRoute(pathname: string): {page: PageId; profileId: string | null} {
+  const normalized = normalizePathname(pathname);
+  const profileMatch = normalized.match(/^\/profile\/([a-zA-Z0-9_-]+)$/);
+  if (profileMatch) {
+    return {page: 'profile', profileId: profileMatch[1]};
+  }
+  return {page: PATH_TO_PAGE[normalized] ?? 'home', profileId: null};
+}
+
+function getInitialRoute() {
+  if (typeof window === 'undefined') {
+    return {page: 'home' as PageId, profileId: null as string | null};
+  }
+  return parseRoute(window.location.pathname);
 }
 
 export default function App() {
-  const [currentPage, setCurrentPage] = useState<PageId>(getInitialPage);
-  const [showIntro, setShowIntro] = useState(() => getInitialPage() !== 'admin');
+  const initialRoute = getInitialRoute();
+  const [currentPage, setCurrentPage] = useState<PageId>(initialRoute.page);
+  const [activeProfileId, setActiveProfileId] = useState<string | null>(
+    initialRoute.profileId
+  );
+  const [previousPage, setPreviousPage] = useState<Exclude<PageId, 'profile'>>(
+    'home'
+  );
+  const [sessionSubmission, setSessionSubmission] =
+    useState<SessionSubmittedProfile | null>(null);
+  const [autoPrintProfile, setAutoPrintProfile] = useState(false);
+  const [showIntro, setShowIntro] = useState(
+    () => initialRoute.page !== 'admin' && initialRoute.page !== 'profile'
+  );
   const [introKey, setIntroKey] = useState(0);
   const [waMenuOpen, setWaMenuOpen] = useState(false);
   const [customProfiles, setCustomProfiles] = useState<MatrimonialProfile[]>(
@@ -159,14 +187,19 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    document.title = PAGE_TITLES[currentPage];
-  }, [currentPage]);
+    if (currentPage === 'profile' && activeProfileId) {
+      document.title = `Profile ${activeProfileId} — Sufi Marriage Bureau Punjab`;
+    } else {
+      document.title = PAGE_TITLES[currentPage];
+    }
+  }, [currentPage, activeProfileId]);
 
   useEffect(() => {
     const onPopState = () => {
-      setCurrentPage(
-        PATH_TO_PAGE[normalizePathname(window.location.pathname)] ?? 'home'
-      );
+      const next = parseRoute(window.location.pathname);
+      setCurrentPage(next.page);
+      setActiveProfileId(next.profileId);
+      setAutoPrintProfile(false);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -205,13 +238,40 @@ export default function App() {
   }, []);
 
   const navigate = (page: PageId) => {
+    if (page === 'profile') return;
     setCurrentPage(page);
+    setActiveProfileId(null);
+    setAutoPrintProfile(false);
     const targetPath = PAGE_TO_PATH[page];
     if (window.location.pathname !== targetPath) {
       window.history.pushState(null, '', targetPath);
     }
     window.scrollTo({top: 0, behavior: 'smooth'});
   };
+
+  const navigateToProfile = useCallback(
+    (
+      profileId: string,
+      sessionPreview?: SessionSubmittedProfile,
+      options?: {autoPrint?: boolean}
+    ) => {
+      if (currentPage !== 'profile') {
+        setPreviousPage(currentPage);
+      }
+      if (sessionPreview) {
+        setSessionSubmission(sessionPreview);
+      }
+      setActiveProfileId(profileId);
+      setAutoPrintProfile(Boolean(options?.autoPrint));
+      setCurrentPage('profile');
+      const targetPath = `/profile/${encodeURIComponent(profileId)}`;
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState(null, '', targetPath);
+      }
+      window.scrollTo({top: 0, behavior: 'smooth'});
+    },
+    [currentPage]
+  );
 
   const handleQuickSearch = (
     gender: ProfileGender,
@@ -274,7 +334,7 @@ export default function App() {
           onComplete={handleIntroComplete}
         />
 
-        <div className="min-h-screen flex flex-col bg-[#FAF9F5] text-[#10241C] pb-[56px] lg:pb-0">
+        <div className="min-h-screen flex flex-col bg-[#FAF9F5] text-[#10241C] pb-[56px] lg:pb-0 print:pb-0 print:bg-white">
           <Navbar currentPage={currentPage} onNavigate={navigate} />
 
           <main className="flex-1">
@@ -286,6 +346,7 @@ export default function App() {
                 onNavigate={navigate}
                 onQuickSearch={handleQuickSearch}
                 onRegisterProfile={handleRegisterProfile}
+                onViewProfile={navigateToProfile}
               />
             )}
 
@@ -319,6 +380,7 @@ export default function App() {
                 registeredVillages={registeredVillages}
                 onRegisterProfile={handleRegisterProfile}
                 onNavigate={navigate}
+                onViewProfile={navigateToProfile}
               />
             )}
 
@@ -329,7 +391,22 @@ export default function App() {
             {currentPage === 'contact' && <ContactPage />}
 
             {currentPage === 'admin' && (
-              <AdminDashboardPage onNavigate={navigate} />
+              <AdminDashboardPage
+                onNavigate={navigate}
+                onViewProfile={navigateToProfile}
+              />
+            )}
+
+            {currentPage === 'profile' && activeProfileId && (
+              <ProfileDetailPage
+                profileId={activeProfileId}
+                knownProfiles={allProfiles}
+                sessionSubmission={sessionSubmission}
+                autoPrint={autoPrintProfile}
+                onAutoPrintHandled={() => setAutoPrintProfile(false)}
+                onNavigate={navigate}
+                onBack={() => navigate(previousPage)}
+              />
             )}
           </main>
 
@@ -339,11 +416,12 @@ export default function App() {
           <ProfileModal
             profile={selectedProfile}
             onClose={() => setSelectedProfile(null)}
+            onViewProfile={navigateToProfile}
           />
 
           {/* Mobile Sticky Bottom Call & WhatsApp Bar */}
           {waMenuOpen && (
-            <div className="lg:hidden fixed bottom-[58px] inset-x-3 z-40 bg-white border border-[#0A2E22]/15 rounded-2xl shadow-xl p-3 space-y-2">
+            <div className="print:hidden lg:hidden fixed bottom-[58px] inset-x-3 z-40 bg-white border border-[#0A2E22]/15 rounded-2xl shadow-xl p-3 space-y-2">
               <div className="flex items-center justify-between px-1">
                 <span className="text-xs font-semibold text-[#0A2E22]">
                   WhatsApp Support (All 3 Lines)
@@ -397,7 +475,7 @@ export default function App() {
             </div>
           )}
 
-          <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-[54px] bg-[#FAF9F5]/95 backdrop-blur-md border-t border-[#0A2E22]/15 px-3 flex items-center gap-2">
+          <div className="print:hidden lg:hidden fixed bottom-0 inset-x-0 z-30 h-[54px] bg-[#FAF9F5]/95 backdrop-blur-md border-t border-[#0A2E22]/15 px-3 flex items-center gap-2">
             {BUREAU_CALL_CONTACTS.map((c) => (
               <a
                 key={c.id}
@@ -419,7 +497,7 @@ export default function App() {
           </div>
 
           {/* Desktop Floating Call & WhatsApp Launcher */}
-          <div className="hidden lg:flex fixed bottom-6 right-6 z-30 flex-col items-end gap-2.5">
+          <div className="print:hidden hidden lg:flex fixed bottom-6 right-6 z-30 flex-col items-end gap-2.5">
             {waMenuOpen && (
               <div className="bg-white border border-[#0A2E22]/15 rounded-2xl shadow-xl p-3.5 w-72 space-y-2.5">
                 <div className="text-xs font-semibold text-[#0A2E22] px-1">

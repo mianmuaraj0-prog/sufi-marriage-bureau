@@ -1,4 +1,7 @@
-import type {RegistrationNotificationPayload} from './notifyEmail';
+import {
+  type RegistrationNotificationPayload,
+  buildProfileUrl,
+} from './notifyEmail';
 
 export interface WhatsAppRecipientResult {
   number: string;
@@ -19,8 +22,7 @@ interface BureauWhatsAppTarget {
   international: string;
   callmebotEnvKey:
     | 'CALLMEBOT_APIKEY_03427314611'
-    | 'CALLMEBOT_APIKEY_03416313726'
-    | 'CALLMEBOT_APIKEY_03088402832';
+    | 'CALLMEBOT_APIKEY_03416313726';
 }
 
 export const BUREAU_WHATSAPP_TARGETS: readonly BureauWhatsAppTarget[] = [
@@ -33,11 +35,6 @@ export const BUREAU_WHATSAPP_TARGETS: readonly BureauWhatsAppTarget[] = [
     local: '03416313726',
     international: '923416313726',
     callmebotEnvKey: 'CALLMEBOT_APIKEY_03416313726',
-  },
-  {
-    local: '03088402832',
-    international: '923088402832',
-    callmebotEnvKey: 'CALLMEBOT_APIKEY_03088402832',
   },
 ] as const;
 
@@ -57,33 +54,34 @@ export function isWhatsAppDeliveryConfigured(): boolean {
   );
   const hasCallMeBot = Boolean(
     process.env.CALLMEBOT_APIKEY_03427314611?.trim() ||
-      process.env.CALLMEBOT_APIKEY_03416313726?.trim() ||
-      process.env.CALLMEBOT_APIKEY_03088402832?.trim()
+      process.env.CALLMEBOT_APIKEY_03416313726?.trim()
   );
   return hasMeta || hasTwilio || hasUltraMsg || hasCallMeBot;
 }
 
-function buildWhatsAppAlertText(payload: RegistrationNotificationPayload): string {
-  const genderLabel = payload.gender === 'bride' ? 'Bride' : 'Groom';
+export function buildWhatsAppAlertText(
+  payload: RegistrationNotificationPayload
+): string {
+  const profileUrl = buildProfileUrl(payload.id);
+  const genderLabel = payload.gender === 'bride' ? 'دلہن (Bride)' : 'دولہا (Groom)';
   const waNum = payload.whatsappNumber || payload.guardianPhone;
   return [
-    `*Sufi Marriage Bureau — New ${genderLabel} Registration*`,
-    `ID: ${payload.id}`,
-    `Name: ${payload.displayName}`,
-    `Caste / Sect: ${payload.caste} (${payload.sect})`,
-    `Age / Height: ${payload.age} yrs | ${payload.height}`,
-    `Status: ${payload.maritalStatus}`,
-    `Education: ${payload.education}${payload.educationDetails ? ` (${payload.educationDetails})` : ''}`,
-    `Occupation: ${payload.occupation} | Income: ${payload.monthlyIncome}`,
-    `Location: ${payload.village}, ${payload.tehsil}, ${payload.district}`,
-    `Phone: ${payload.guardianPhone}`,
-    `WhatsApp: ${waNum}`,
-    ...(payload.guardianEmail ? [`Email: ${payload.guardianEmail}`] : []),
-    `Family: ${payload.familyDetails}`,
-    `Preferences: ${payload.partnerPreference}`,
-    ...(payload.photoDataUrl
-      ? ['Photo: Attached in Admin Dashboard & Email']
-      : []),
+    'نیا رشتہ موصول ہوا',
+    '',
+    `نام: ${payload.displayName}`,
+    `عمر: ${payload.age}`,
+    `ضلع: ${payload.district}`,
+    `تحصیل: ${payload.tehsil}`,
+    `گاؤں / چک: ${payload.village}`,
+    `کیٹیگری: ${genderLabel}`,
+    `ذات: ${payload.caste} (${payload.sect})`,
+    `فون: ${payload.guardianPhone}`,
+    `واٹس ایپ: ${waNum}`,
+    '',
+    'مکمل تفصیل دیکھنے کے لیے:',
+    'View Profile',
+    `Registration ID: ${payload.id}`,
+    profileUrl,
   ].join('\n');
 }
 

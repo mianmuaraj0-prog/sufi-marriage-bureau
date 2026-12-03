@@ -3,7 +3,10 @@ import {
   AlertCircle,
   Camera,
   CheckCircle2,
+  Download,
+  Eye,
   Loader2,
+  Printer,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -31,12 +34,19 @@ import {
 import {LocationSelector} from './LocationSelector';
 import {CasteSelector} from './CasteSelector';
 import {compressCandidatePhoto} from '../utils/imageCompression';
+import {downloadProfilePdf} from '../utils/profilePdf';
+import type {SessionSubmittedProfile} from './ProfileDetailPage';
 
 interface RegistrationFormCardProps {
   profiles?: MatrimonialProfile[];
   registeredVillages?: VillageEntry[];
   onRegisterProfile: (profile: MatrimonialProfile) => void;
   onNavigate: (page: PageId) => void;
+  onViewProfile?: (
+    profileId: string,
+    sessionPreview?: SessionSubmittedProfile,
+    options?: {autoPrint?: boolean}
+  ) => void;
   idPrefix?: string;
 }
 
@@ -99,6 +109,7 @@ export function RegistrationFormCard({
   registeredVillages = [],
   onRegisterProfile,
   onNavigate,
+  onViewProfile,
   idPrefix = 'reg',
 }: RegistrationFormCardProps) {
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
@@ -112,6 +123,9 @@ export function RegistrationFormCard({
     profile: MatrimonialProfile;
     guardianPhone: string;
     whatsappNumber: string;
+    guardianEmail?: string;
+    photoDataUrl?: string;
+    createdAtMs: number;
     hasPhoto: boolean;
     result: SubmitRegistrationResult;
   } | null>(null);
@@ -303,6 +317,9 @@ export function RegistrationFormCard({
         profile: newProfile,
         guardianPhone: normalizedPhone,
         whatsappNumber: normalizedWhatsapp,
+        guardianEmail: form.guardianEmail.trim() || undefined,
+        photoDataUrl: form.photoDataUrl || undefined,
+        createdAtMs: Date.now(),
         hasPhoto: Boolean(form.photoDataUrl),
         result,
       });
@@ -321,8 +338,20 @@ export function RegistrationFormCard({
       profile: submittedProfile,
       guardianPhone,
       whatsappNumber,
+      guardianEmail,
+      photoDataUrl,
+      createdAtMs,
       hasPhoto,
     } = submittedData;
+
+    const sessionPreview: SessionSubmittedProfile = {
+      profile: submittedProfile,
+      guardianPhone,
+      whatsappNumber,
+      guardianEmail,
+      photoDataUrl,
+      createdAtMs,
+    };
 
     return (
       <div className="bg-white border border-[#0A2E22]/15 rounded-2xl p-6 sm:p-10 text-center">
@@ -393,15 +422,64 @@ export function RegistrationFormCard({
           )}
         </div>
 
+        {/* Dedicated Profile Actions: View Profile, Print, Download PDF */}
         <div className="mt-6 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-3">
+          {onViewProfile && (
+            <button
+              type="button"
+              onClick={() => onViewProfile(submittedProfile.id, sessionPreview)}
+              className="min-h-[46px] inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] active:scale-[0.98] rounded-xl transition-all cursor-pointer"
+            >
+              <Eye className="w-4 h-4 text-[#E8C86E]" />
+              <span>View Profile</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              if (onViewProfile) {
+                onViewProfile(submittedProfile.id, sessionPreview, {
+                  autoPrint: true,
+                });
+              } else {
+                window.print();
+              }
+            }}
+            className="min-h-[46px] inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold text-[#0A2E22] bg-[#FAF9F5] border border-[#0A2E22]/25 hover:bg-[#0A2E22]/5 active:scale-[0.98] rounded-xl transition-all cursor-pointer"
+          >
+            <Printer className="w-4 h-4 text-[#7A1724]" />
+            <span>Print</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              downloadProfilePdf(submittedProfile, {
+                guardianPhone,
+                whatsappNumber,
+                guardianEmail,
+                photoDataUrl,
+                createdAtMs,
+                status: 'new',
+              })
+            }
+            className="min-h-[46px] inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold text-[#071D15] bg-[#E8C86E] hover:bg-[#D8B45A] active:scale-[0.98] rounded-xl transition-all cursor-pointer"
+          >
+            <Download className="w-4 h-4" />
+            <span>Download PDF</span>
+          </button>
+        </div>
+
+        <div className="mt-4 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-3">
           <button
             type="button"
             onClick={() =>
               onNavigate(submittedProfile.gender === 'bride' ? 'brides' : 'grooms')
             }
-            className="min-h-[46px] px-6 text-sm font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] active:scale-[0.98] rounded-xl transition-all cursor-pointer"
+            className="min-h-[44px] px-5 text-xs sm:text-sm font-semibold text-[#0A2E22] border border-[#0A2E22]/20 hover:bg-[#0A2E22]/5 active:scale-[0.98] rounded-xl transition-all cursor-pointer"
           >
-            View {submittedProfile.gender === 'bride' ? 'Bride' : 'Groom'} Directory
+            Browse {submittedProfile.gender === 'bride' ? 'Bride' : 'Groom'} Directory
           </button>
           <button
             type="button"
@@ -412,7 +490,7 @@ export function RegistrationFormCard({
               setErrors({});
               setForm(INITIAL_FORM);
             }}
-            className="min-h-[46px] px-6 text-sm font-semibold text-[#0A2E22] border border-[#0A2E22]/25 hover:bg-[#0A2E22]/5 active:scale-[0.98] rounded-xl transition-all cursor-pointer"
+            className="min-h-[44px] px-5 text-xs sm:text-sm font-semibold text-[#7A1724] border border-[#7A1724]/25 hover:bg-[#7A1724]/5 active:scale-[0.98] rounded-xl transition-all cursor-pointer"
           >
             Register Another Family Member
           </button>

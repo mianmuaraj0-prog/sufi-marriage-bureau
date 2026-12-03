@@ -27,7 +27,7 @@ export function Navbar({currentPage, onNavigate}: NavbarProps) {
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-[#FAF9F5]/95 backdrop-blur-md border-b border-[#0A2E22]/12">
+    <header className="print:hidden sticky top-0 z-40 bg-[#FAF9F5]/95 backdrop-blur-md border-b border-[#0A2E22]/12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[52px] lg:h-16 flex items-center justify-between gap-4 lg:gap-8">
         {/* Zone 1: Single-line Brand Wordmark */}
         <button

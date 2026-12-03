@@ -4,11 +4,18 @@ import {IslamicDivider} from './IslamicOrnament';
 import {RegistrationFormCard} from './RegistrationFormCard';
 import {RevealSection} from './MotionPrimitives';
 
+import type {SessionSubmittedProfile} from './ProfileDetailPage';
+
 interface RegistrationPageProps {
   profiles?: MatrimonialProfile[];
   registeredVillages?: VillageEntry[];
   onRegisterProfile: (profile: MatrimonialProfile) => void;
   onNavigate: (page: PageId) => void;
+  onViewProfile?: (
+    profileId: string,
+    sessionPreview?: SessionSubmittedProfile,
+    options?: {autoPrint?: boolean}
+  ) => void;
 }
 
 export function RegistrationPage({
@@ -16,6 +23,7 @@ export function RegistrationPage({
   registeredVillages = [],
   onRegisterProfile,
   onNavigate,
+  onViewProfile,
 }: RegistrationPageProps) {
   return (
     <div className="pb-20">
@@ -45,6 +53,7 @@ export function RegistrationPage({
             registeredVillages={registeredVillages}
             onRegisterProfile={onRegisterProfile}
             onNavigate={onNavigate}
+            onViewProfile={onViewProfile}
           />
         </RevealSection>
       </section>

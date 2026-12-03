@@ -9,6 +9,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Download,
   ExternalLink,
   Eye,
   Globe,
@@ -21,6 +22,7 @@ import {
   MessageSquare,
   Phone,
   PhoneCall,
+  Printer,
   Search,
   Send,
   ShieldAlert,
@@ -70,9 +72,16 @@ import {
 import {IslamicDivider} from './IslamicOrnament';
 import {SearchableDropdown} from './LocationSelector';
 import {AdminChartsAndReports} from './AdminChartsAndReports';
+import {downloadProfilePdf} from '../utils/profilePdf';
+import type {SessionSubmittedProfile} from './ProfileDetailPage';
 
 interface AdminDashboardPageProps {
   onNavigate?: (page: PageId) => void;
+  onViewProfile?: (
+    profileId: string,
+    sessionPreview?: SessionSubmittedProfile,
+    options?: {autoPrint?: boolean}
+  ) => void;
 }
 
 type AdminTab = 'overview' | 'registrations' | 'feedback';
@@ -107,7 +116,10 @@ function toWhatsAppDigits(phone: string): string {
   return `92${digits}`;
 }
 
-export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
+export function AdminDashboardPage({
+  onNavigate,
+  onViewProfile,
+}: AdminDashboardPageProps) {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
@@ -438,7 +450,7 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
       const emailPart = res.emailDelivered
         ? `Email to ${ADMIN_EMAIL}: Delivered (${res.provider || 'ok'})`
         : `Email to ${ADMIN_EMAIL}: ${res.message || res.emailStatus}`;
-      const waPart = `WhatsApp (0342-7314611, 0341-6313726, 0308-8402832): ${res.whatsapp.deliveredCount}/${res.whatsapp.recipients.length} delivered (${res.whatsapp.status})`;
+      const waPart = `WhatsApp (0342-7314611, 0341-6313726): ${res.whatsapp.deliveredCount}/${res.whatsapp.recipients.length} delivered (${res.whatsapp.status})`;
       setTestAlertReport({
         ok: Boolean(res.emailDelivered),
         summary: `${emailPart} · ${waPart}`,
@@ -841,7 +853,7 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
               >
                 <MessageCircle className="w-3.5 h-3.5 shrink-0" />
                 {whatsappConfigured
-                  ? 'WhatsApp Active (3 Lines)'
+                  ? 'WhatsApp Active (2 Lines)'
                   : 'Complete WhatsApp Setup'}
               </div>
             )}
@@ -966,14 +978,12 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
             {whatsappConfigured === false && (
               <p className="leading-relaxed text-[#10241C]/80">
                 <strong>
-                  Admin WhatsApp (0342-7314611) &amp; Secondary (0341-6313726,
-                  0308-8402832):
+                  Admin WhatsApp (0342-7314611 &amp; 0341-6313726):
                 </strong>{' '}
-                Add CALLMEBOT_APIKEY_03427314611, CALLMEBOT_APIKEY_03416313726
-                &amp; CALLMEBOT_APIKEY_03088402832 (or WHATSAPP_CLOUD_TOKEN +
-                WHATSAPP_PHONE_NUMBER_ID / ULTRAMSG_INSTANCE_ID +
+                Add CALLMEBOT_APIKEY_03427314611 &amp; CALLMEBOT_APIKEY_03416313726
+                (or WHATSAPP_CLOUD_TOKEN + WHATSAPP_PHONE_NUMBER_ID / ULTRAMSG_INSTANCE_ID +
                 ULTRAMSG_TOKEN) in Vercel Environment Variables so WhatsApp
-                alerts dispatch silently on every registration.
+                alerts dispatch automatically on every registration.
               </p>
             )}
           </div>
@@ -1249,7 +1259,7 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
                     </p>
                   ) : (
                     <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse min-w-[760px]">
+                      <table className="w-full text-left border-collapse min-w-[920px]">
                         <thead>
                           <tr className="border-b border-[#0A2E22]/15 text-[11px] uppercase tracking-wider text-[#10241C]/60">
                             <th className="py-2.5 pr-3 font-semibold">Name</th>
@@ -1258,7 +1268,8 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
                             <th className="py-2.5 px-3 font-semibold">District</th>
                             <th className="py-2.5 px-3 font-semibold">Tehsil</th>
                             <th className="py-2.5 px-3 font-semibold">Village</th>
-                            <th className="py-2.5 pl-3 font-semibold text-right">Registration Date</th>
+                            <th className="py-2.5 px-3 font-semibold">Registration Date</th>
+                            <th className="py-2.5 pl-3 font-semibold text-right">Actions</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#0A2E22]/10 text-xs sm:text-sm">
@@ -1295,8 +1306,62 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
                               <td className="py-3 px-3 text-[#10241C]/85">
                                 {item.village}
                               </td>
-                              <td className="py-3 pl-3 text-right text-xs text-[#10241C]/70 tabular-nums whitespace-nowrap">
+                              <td className="py-3 px-3 text-xs text-[#10241C]/70 tabular-nums whitespace-nowrap">
                                 {new Date(item.createdAtMs).toLocaleString()}
+                              </td>
+                              <td
+                                className="py-3 pl-3 text-right whitespace-nowrap"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <div className="inline-flex items-center justify-end gap-1.5">
+                                  {onViewProfile && (
+                                    <button
+                                      type="button"
+                                      onClick={() => onViewProfile(item.id)}
+                                      title="View Profile"
+                                      className="min-h-[34px] inline-flex items-center gap-1 px-2.5 text-xs font-semibold bg-[#0A2E22] text-[#FAF9F5] hover:bg-[#134635] rounded-lg cursor-pointer"
+                                    >
+                                      <Eye className="w-3.5 h-3.5 text-[#E8C86E]" />
+                                      View
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (onViewProfile) {
+                                        onViewProfile(item.id, undefined, {
+                                          autoPrint: true,
+                                        });
+                                      } else {
+                                        window.print();
+                                      }
+                                    }}
+                                    title="Print Profile"
+                                    className="min-h-[34px] inline-flex items-center gap-1 px-2.5 text-xs font-semibold border border-[#0A2E22]/20 text-[#0A2E22] bg-white hover:bg-[#FAF9F5] rounded-lg cursor-pointer"
+                                  >
+                                    <Printer className="w-3.5 h-3.5 text-[#7A1724]" />
+                                    Print
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      downloadProfilePdf(item, {
+                                        guardianPhone: item.guardianPhone,
+                                        whatsappNumber: item.whatsappNumber,
+                                        guardianEmail: item.guardianEmail,
+                                        photoDataUrl: item.photoDataUrl,
+                                        createdAtMs: item.createdAtMs,
+                                        status: item.status,
+                                        adminNotes: item.adminNotes,
+                                      })
+                                    }
+                                    title="Download PDF"
+                                    className="min-h-[34px] inline-flex items-center gap-1 px-2.5 text-xs font-semibold bg-[#E8C86E] text-[#071D15] hover:bg-[#D8B45A] rounded-lg cursor-pointer"
+                                  >
+                                    <Download className="w-3.5 h-3.5" />
+                                    PDF
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           ))}
@@ -1544,7 +1609,51 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {onViewProfile && (
+                          <button
+                            type="button"
+                            onClick={() => onViewProfile(selectedSubmission.id)}
+                            className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 text-xs sm:text-sm font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] rounded-xl transition-colors cursor-pointer"
+                          >
+                            <Eye className="w-4 h-4 text-[#E8C86E]" />
+                            <span>View Profile</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (onViewProfile) {
+                              onViewProfile(selectedSubmission.id, undefined, {
+                                autoPrint: true,
+                              });
+                            } else {
+                              window.print();
+                            }
+                          }}
+                          className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 text-xs sm:text-sm font-semibold text-[#0A2E22] bg-white border border-[#0A2E22]/25 hover:bg-[#0A2E22]/5 rounded-xl transition-colors cursor-pointer"
+                        >
+                          <Printer className="w-4 h-4 text-[#7A1724]" />
+                          <span>Print</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            downloadProfilePdf(selectedSubmission, {
+                              guardianPhone: selectedSubmission.guardianPhone,
+                              whatsappNumber: selectedSubmission.whatsappNumber,
+                              guardianEmail: selectedSubmission.guardianEmail,
+                              photoDataUrl: selectedSubmission.photoDataUrl,
+                              createdAtMs: selectedSubmission.createdAtMs,
+                              status: selectedSubmission.status,
+                              adminNotes: selectedSubmission.adminNotes,
+                            })
+                          }
+                          className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 text-xs sm:text-sm font-semibold text-[#071D15] bg-[#E8C86E] hover:bg-[#D8B45A] rounded-xl transition-colors cursor-pointer"
+                        >
+                          <Download className="w-4 h-4" />
+                          <span>Download PDF</span>
+                        </button>
                         <select
                           aria-label="Update profile status"
                           disabled={busyActionId === selectedSubmission.id}
