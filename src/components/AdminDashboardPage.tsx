@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {User, onAuthStateChanged} from 'firebase/auth';
 import {
   ArrowLeft,
@@ -176,13 +176,16 @@ export function AdminDashboardPage({
     user && user.emailVerified && isAuthorizedAdminEmail(user.email)
   );
 
+  const onNavigateRef = useRef(onNavigate);
+  onNavigateRef.current = onNavigate;
+
   useEffect(() => {
     let active = true;
     resolveGoogleRedirectResult()
       .then((cred) => {
         if (!active || !cred?.user) return;
         if (cred.user.emailVerified && isAuthorizedAdminEmail(cred.user.email)) {
-          onNavigate?.('admin');
+          onNavigateRef.current?.('admin');
         } else {
           setAuthError(
             `Access restricted for ${cred.user.email || 'this account'}. Only ${ADMIN_EMAIL} is authorized.`
@@ -203,7 +206,7 @@ export function AdminDashboardPage({
       active = false;
       unsub();
     };
-  }, [onNavigate]);
+  }, []);
 
   useEffect(() => {
     if (!authReady || !isAuthorizedAdmin) {

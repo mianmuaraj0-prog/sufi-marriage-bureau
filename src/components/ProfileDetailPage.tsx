@@ -34,6 +34,7 @@ import {
   formatFirebaseAuthError,
   isAuthorizedAdminEmail,
   isInsideIframe,
+  resolveGoogleRedirectResult,
   signInWithAdminGoogle,
   signInWithAdminGoogleRedirect,
   signOutAdmin,
@@ -108,11 +109,32 @@ export function ProfileDetailPage({
       : null;
 
   useEffect(() => {
+    let active = true;
+    resolveGoogleRedirectResult()
+      .then((cred) => {
+        if (!active || !cred?.user) return;
+        if (
+          !(cred.user.emailVerified && isAuthorizedAdminEmail(cred.user.email))
+        ) {
+          setAuthError(
+            `Access restricted for ${cred.user.email || 'this account'}. Only ${ADMIN_EMAIL} is authorized.`
+          );
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        console.error('Profile redirect sign-in error:', err);
+        setAuthError(formatFirebaseAuthError(err));
+      });
+
     const unsub = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
     });
-    return () => unsub();
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   useEffect(() => {

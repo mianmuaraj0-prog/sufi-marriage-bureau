@@ -82,6 +82,7 @@ export function formatFirebaseAuthError(error: unknown): string {
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
+void setPersistence(auth, browserLocalPersistence).catch(() => undefined);
 
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({
@@ -90,7 +91,6 @@ googleProvider.setCustomParameters({
 });
 
 export async function signInWithAdminGoogle(): Promise<UserCredential | null> {
-  await setPersistence(auth, browserLocalPersistence).catch(() => undefined);
   try {
     return await signInWithPopup(auth, googleProvider);
   } catch (err) {
@@ -111,7 +111,6 @@ export async function signInWithAdminGoogle(): Promise<UserCredential | null> {
 }
 
 export async function signInWithAdminGoogleRedirect(): Promise<void> {
-  await setPersistence(auth, browserLocalPersistence).catch(() => undefined);
   await signInWithRedirect(auth, googleProvider);
 }
 

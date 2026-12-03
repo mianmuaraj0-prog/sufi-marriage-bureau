@@ -237,7 +237,7 @@ export default function App() {
     setShowIntro(true);
   }, []);
 
-  const navigate = (page: PageId) => {
+  const navigate = useCallback((page: PageId) => {
     if (page === 'profile') return;
     setCurrentPage(page);
     setActiveProfileId(null);
@@ -247,7 +247,7 @@ export default function App() {
       window.history.pushState(null, '', targetPath);
     }
     window.scrollTo({top: 0, behavior: 'smooth'});
-  };
+  }, []);
 
   const navigateToProfile = useCallback(
     (
