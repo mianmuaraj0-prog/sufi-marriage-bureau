@@ -5,8 +5,12 @@ import path from 'path';
 import {
   dispatchBureauRegistrationNotifications,
   getEmailTransportDiagnostics,
+  resolveAdminNotificationEmail,
 } from './lib/notifyEmail';
-import {isWhatsAppDeliveryConfigured} from './lib/notifyWhatsApp';
+import {
+  BUREAU_WHATSAPP_TARGETS,
+  isWhatsAppDeliveryConfigured,
+} from './lib/notifyWhatsApp';
 
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
@@ -18,6 +22,8 @@ async function startServer() {
   app.get('/api/health', (_req, res) => {
     res.json({
       ok: true,
+      adminEmail: resolveAdminNotificationEmail(),
+      whatsappTargets: BUREAU_WHATSAPP_TARGETS.map((t) => t.local),
       ...getEmailTransportDiagnostics(),
       whatsappConfigured: isWhatsAppDeliveryConfigured(),
     });

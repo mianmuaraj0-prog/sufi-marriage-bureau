@@ -258,16 +258,102 @@ export function subscribeVillages(
   );
 }
 
+export interface SubmitRegistrationResult {
+  emailDelivered: boolean;
+  emailNotificationStatus: EmailNotificationStatus;
+  whatsappNotificationStatus: WhatsappNotificationStatus;
+  whatsappDeliveredCount: number;
+  emailReason?: string;
+  emailMessage?: string;
+}
+
+export function normalizeAsciiPhone(raw: string): string {
+  const withAsciiDigits = raw
+    .replace(/[۰-۹]/g, (ch) => String(ch.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (ch) => String(ch.charCodeAt(0) - 0x0660));
+  return withAsciiDigits
+    .replace(/[^0-9+\s-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 20);
+}
+
+export async function sendTestBureauNotification(): Promise<{
+  ok: boolean;
+  emailDelivered: boolean;
+  emailStatus: EmailNotificationStatus;
+  provider?: string;
+  message?: string;
+  whatsapp: {
+    configured: boolean;
+    status: WhatsappNotificationStatus;
+    deliveredCount: number;
+    recipients: Array<{number: string; delivered: boolean; status: string}>;
+  };
+}> {
+  const response = await fetch('/api/notify-registration', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      id: `TEST-${Date.now().toString(36).toUpperCase().slice(-6)}`,
+      gender: 'groom',
+      displayName: 'Admin Notification Test',
+      caste: 'Arain',
+      age: 26,
+      height: "5'10\"",
+      maritalStatus: 'Single',
+      education: 'Graduate',
+      occupation: 'System Verification Test',
+      monthlyIncome: 'PKR 100,000',
+      district: 'Faisalabad',
+      tehsil: 'Khurrianwala',
+      village: 'Chak 103 RB',
+      sect: 'Sunni',
+      familyDetails:
+        'Automated test sent from Sufi Marriage Bureau Admin Dashboard.',
+      partnerPreference: 'Verification test only — safe to ignore.',
+      guardianPhone: '03416313726',
+      whatsappNumber: '03427314611',
+      guardianEmail: 'mianmuaraj0@gmail.com',
+    }),
+  });
+  if (!response.ok) {
+    throw new Error(`Server returned HTTP ${response.status}`);
+  }
+  return response.json();
+}
+
 export async function submitRegistration(
   input: SubmitRegistrationInput
 ): Promise<SubmitRegistrationResult> {
   const {profile, guardianPhone, whatsappNumber, guardianEmail, photoDataUrl} =
     input;
-  const trimmedPhone = guardianPhone.replace(/\s+/g, ' ').trim().slice(0, 20);
-  const trimmedWhatsapp = (whatsappNumber || guardianPhone)
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 20);
+  const trimmedPhone = normalizeAsciiPhone(guardianPhone);
+  const trimmedWhatsapp = normalizeAsciiPhone(whatsappNumber || guardianPhone);
+  const safeAge = Math.min(65, Math.max(18, Math.round(Number(profile.age) || 24)));
+  const safeDistrict = normalizeDistrict(profile.district);
+  const safeTehsil =
+    profile.tehsil
+      .trim()
+      .replace(/[^a-zA-Z0-9\s\-\.\(\)/]/g, '')
+      .slice(0, 60) || 'Faisalabad City';
+  const safeVillage = profile.village.trim().slice(0, 120) || 'Not specified';
+  const safeName = profile.displayName.trim().slice(0, 80);
+  const safeCaste = profile.caste.trim().slice(0, 50) || 'Sunni';
+  const safeHeight = profile.height.trim().slice(0, 24) || "5'5\"";
+  const safeOccupation =
+    profile.occupation.trim().slice(0, 120) || 'Not specified';
+  const safeIncome =
+    profile.monthlyIncome.trim().slice(0, 80) || 'Discussed with family';
+  const safeSect = profile.sect.trim().slice(0, 40) || 'Sunni';
+  const safeFamily =
+    profile.familyDetails.trim().slice(0, 400) || 'Shared during guardian call';
+  const safePreference =
+    profile.partnerPreference.trim().slice(0, 600) ||
+    'Suitable respectable family';
+  const safeVerifiedDate =
+    profile.verifiedDate.trim().slice(0, 40) || 'December 2026';
+
   const safePhotoDataUrl =
     photoDataUrl &&
     /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(
@@ -282,9 +368,10 @@ export async function submitRegistration(
   let whatsappNotificationStatus: WhatsappNotificationStatus = 'pending_config';
   let whatsappDeliveredCount = 0;
   let emailReason: string | undefined;
+  let emailMessage: string | undefined;
 
   const controller = new AbortController();
-  const fetchTimer = setTimeout(() => controller.abort(), 6000);
+  const fetchTimer = setTimeout(() => controller.abort(), 8500);
   try {
     const response = await fetch('/api/notify-registration', {
       method: 'POST',
@@ -292,10 +379,22 @@ export async function submitRegistration(
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({
         ...profile,
+        displayName: safeName,
+        caste: safeCaste,
+        age: safeAge,
+        height: safeHeight,
+        occupation: safeOccupation,
+        monthlyIncome: safeIncome,
+        district: safeDistrict,
+        tehsil: safeTehsil,
+        village: safeVillage,
+        sect: safeSect,
+        familyDetails: safeFamily,
+        partnerPreference: safePreference,
         guardianPhone: trimmedPhone,
         whatsappNumber: trimmedWhatsapp,
         ...(guardianEmail?.trim()
-          ? {guardianEmail: guardianEmail.trim()}
+          ? {guardianEmail: guardianEmail.trim().slice(0, 120)}
           : {}),
         ...(safePhotoDataUrl ? {photoDataUrl: safePhotoDataUrl} : {}),
       }),
@@ -307,6 +406,7 @@ export async function submitRegistration(
         emailDelivered?: boolean;
         emailStatus?: EmailNotificationStatus;
         reason?: string;
+        message?: string;
         whatsapp?: {
           status?: WhatsappNotificationStatus;
           deliveredCount?: number;
@@ -314,6 +414,7 @@ export async function submitRegistration(
       };
       emailDelivered = Boolean(data.emailDelivered ?? data.delivered);
       emailReason = data.reason;
+      emailMessage = data.message;
       emailNotificationStatus =
         data.emailStatus ||
         (emailDelivered
@@ -342,23 +443,23 @@ export async function submitRegistration(
   const docPayload: Record<string, unknown> = {
     id: profile.id,
     gender: profile.gender,
-    displayName: profile.displayName,
-    caste: profile.caste,
-    age: profile.age,
-    height: profile.height,
+    displayName: safeName,
+    caste: safeCaste,
+    age: safeAge,
+    height: safeHeight,
     maritalStatus: profile.maritalStatus,
     education: profile.education,
-    occupation: profile.occupation,
-    monthlyIncome: profile.monthlyIncome,
-    district: profile.district,
-    tehsil: profile.tehsil,
-    village: profile.village,
-    sect: profile.sect,
-    familyDetails: profile.familyDetails,
-    partnerPreference: profile.partnerPreference,
+    occupation: safeOccupation,
+    monthlyIncome: safeIncome,
+    district: safeDistrict,
+    tehsil: safeTehsil,
+    village: safeVillage,
+    sect: safeSect,
+    familyDetails: safeFamily,
+    partnerPreference: safePreference,
     guardianPhone: trimmedPhone,
     whatsappNumber: trimmedWhatsapp,
-    verifiedDate: profile.verifiedDate,
+    verifiedDate: safeVerifiedDate,
     status: 'new',
     emailNotificationStatus,
     whatsappNotificationStatus,
@@ -367,11 +468,11 @@ export async function submitRegistration(
   };
 
   if (profile.educationDetails && profile.educationDetails.trim()) {
-    docPayload.educationDetails = profile.educationDetails.trim();
+    docPayload.educationDetails = profile.educationDetails.trim().slice(0, 120);
   }
 
   if (guardianEmail && guardianEmail.trim()) {
-    docPayload.guardianEmail = guardianEmail.trim();
+    docPayload.guardianEmail = guardianEmail.trim().slice(0, 120);
   }
 
   if (safePhotoDataUrl) {
@@ -386,9 +487,9 @@ export async function submitRegistration(
 
   // Persist the village under (District, Tehsil) so future registrations list it automatically
   await ensureVillageRegistered(
-    profile.district,
-    profile.tehsil,
-    profile.village
+    safeDistrict,
+    safeTehsil,
+    safeVillage
   ).catch(() => null);
 
   return {
@@ -397,6 +498,7 @@ export async function submitRegistration(
     whatsappNotificationStatus,
     whatsappDeliveredCount,
     emailReason,
+    emailMessage,
   };
 }
 

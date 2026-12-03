@@ -25,6 +25,7 @@ import {
 import {
   SubmitRegistrationResult,
   generateUniqueRegistrationId,
+  normalizeAsciiPhone,
   submitRegistration,
 } from '../services/registrationService';
 import {LocationSelector} from './LocationSelector';
@@ -173,7 +174,7 @@ export function RegistrationFormCard({
       nextErrors.partnerPreference =
         'رشتے کی شرائط لکھیں · Describe partner requirements.';
     }
-    const normalizedPhone = form.guardianPhone.replace(/\s+/g, ' ').trim();
+    const normalizedPhone = normalizeAsciiPhone(form.guardianPhone);
     const cleanPhone = normalizedPhone.replace(/[\s-]/g, '');
     const digitsOnly = cleanPhone.replace(/\D/g, '');
     if (
@@ -185,7 +186,7 @@ export function RegistrationFormCard({
       nextErrors.guardianPhone =
         'درست فون نمبر درج کریں (مثلاً 0341-6313726) · Valid contact number required.';
     }
-    const normalizedWa = form.whatsappNumber.replace(/\s+/g, ' ').trim();
+    const normalizedWa = normalizeAsciiPhone(form.whatsappNumber);
     const cleanWa = normalizedWa.replace(/[\s-]/g, '');
     const waDigitsOnly = cleanWa.replace(/\D/g, '');
     if (
@@ -262,14 +263,8 @@ export function RegistrationFormCard({
     setSubmitError(null);
 
     const uniqueId = generateUniqueRegistrationId(form.gender);
-    const normalizedPhone = form.guardianPhone
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 20);
-    const normalizedWhatsapp = form.whatsappNumber
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 20);
+    const normalizedPhone = normalizeAsciiPhone(form.guardianPhone);
+    const normalizedWhatsapp = normalizeAsciiPhone(form.whatsappNumber);
     const trimmedEduDetails = form.educationDetails.trim().slice(0, 120);
 
     const newProfile: MatrimonialProfile = {

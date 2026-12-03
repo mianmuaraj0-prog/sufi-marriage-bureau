@@ -22,6 +22,7 @@ import {
   Phone,
   PhoneCall,
   Search,
+  Send,
   ShieldAlert,
   ShieldCheck,
   Trash2,
@@ -54,6 +55,7 @@ import {DISTRICT_VALUES, EDUCATION_LABELS} from '../data/profiles';
 import {
   deleteRegistrationRecord,
   publishRegistrationToDirectory,
+  sendTestBureauNotification,
   subscribeAllRegistrations,
   unpublishFromDirectory,
   updateRegistrationRecord,
@@ -152,6 +154,11 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
+  const [testingAlerts, setTestingAlerts] = useState(false);
+  const [testAlertReport, setTestAlertReport] = useState<{
+    ok: boolean;
+    summary: string;
+  } | null>(null);
 
   const isAuthorizedAdmin = Boolean(
     user && user.emailVerified && isAuthorizedAdminEmail(user.email)
@@ -421,6 +428,31 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
     window.setTimeout(() => {
       setFeedbackToast((cur) => (cur === msg ? null : cur));
     }, 3200);
+  };
+
+  const handleSendTestNotification = async () => {
+    setTestingAlerts(true);
+    setTestAlertReport(null);
+    try {
+      const res = await sendTestBureauNotification();
+      const emailPart = res.emailDelivered
+        ? `Email to ${ADMIN_EMAIL}: Delivered (${res.provider || 'ok'})`
+        : `Email to ${ADMIN_EMAIL}: ${res.message || res.emailStatus}`;
+      const waPart = `WhatsApp (0342-7314611, 0341-6313726, 0308-8402832): ${res.whatsapp.deliveredCount}/${res.whatsapp.recipients.length} delivered (${res.whatsapp.status})`;
+      setTestAlertReport({
+        ok: Boolean(res.emailDelivered),
+        summary: `${emailPart} · ${waPart}`,
+      });
+    } catch (err) {
+      setTestAlertReport({
+        ok: false,
+        summary: `Could not reach /api/notify-registration (${
+          err instanceof Error ? err.message : 'network error'
+        }).`,
+      });
+    } finally {
+      setTestingAlerts(false);
+    }
   };
 
   const handleSignIn = async () => {
@@ -809,10 +841,23 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
               >
                 <MessageCircle className="w-3.5 h-3.5 shrink-0" />
                 {whatsappConfigured
-                  ? 'WhatsApp Active (2 Lines)'
+                  ? 'WhatsApp Active (3 Lines)'
                   : 'Complete WhatsApp Setup'}
               </div>
             )}
+            <button
+              type="button"
+              disabled={testingAlerts}
+              onClick={handleSendTestNotification}
+              className="min-h-[42px] inline-flex items-center gap-2 px-3.5 text-xs sm:text-sm font-semibold bg-[#D8B45A] text-[#071D15] hover:bg-[#E8C86E] disabled:opacity-60 rounded-xl transition-colors cursor-pointer"
+            >
+              {testingAlerts ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Send className="w-3.5 h-3.5" />
+              )}
+              {testingAlerts ? 'Testing Alerts...' : 'Test Alerts'}
+            </button>
             <button
               type="button"
               onClick={() => signOutAdmin()}
@@ -885,23 +930,50 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
           </div>
         )}
 
+        {testAlertReport && (
+          <div
+            role="status"
+            className={`rounded-2xl border px-4 py-3 text-xs sm:text-sm flex items-start justify-between gap-3 ${
+              testAlertReport.ok
+                ? 'bg-emerald-50 border-emerald-700/25 text-emerald-900'
+                : 'bg-amber-50 border-amber-700/30 text-amber-950'
+            }`}
+          >
+            <span>{testAlertReport.summary}</span>
+            <button
+              type="button"
+              onClick={() => setTestAlertReport(null)}
+              className="text-xs font-semibold underline shrink-0 cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         {((emailReady === false) || (whatsappConfigured === false)) && (
           <div className="rounded-2xl bg-[#FAF9F5] border border-[#D8B45A]/60 p-4 sm:p-5 text-xs sm:text-sm text-[#10241C] space-y-2">
             <div className="font-semibold text-[#0A2E22]">
-              Vercel Instant Notification Setup Needed (Email &amp; WhatsApp)
+              Notification Credentials Setup Needed (Email &amp; WhatsApp)
             </div>
             {emailReady === false && (
               <p className="leading-relaxed text-[#10241C]/80">
-                <strong>Email to {ADMIN_EMAIL}:</strong>{' '}
+                <strong>Admin Email ({ADMIN_EMAIL}):</strong>{' '}
                 {hasResendWithoutDomain
-                  ? 'Resend API key is set without a verified sender domain. Add a verified RESEND_FROM_EMAIL or set Gmail SMTP_USER + SMTP_PASS (Gmail App Password) in Vercel Environment Variables.'
-                  : 'Add Gmail SMTP_USER + SMTP_PASS (Gmail App Password) or RESEND_API_KEY + RESEND_FROM_EMAIL in Vercel Environment Variables for instant email alerts.'}
+                  ? 'Resend API key is set without a verified sender domain. Add Gmail SMTP_USER + SMTP_PASS (Gmail App Password) or WEB3FORMS_ACCESS_KEY or a verified RESEND_FROM_EMAIL in Vercel Environment Variables and AI Studio Secrets.'
+                  : 'Add Gmail SMTP_USER + SMTP_PASS (Gmail App Password), WEB3FORMS_ACCESS_KEY, or RESEND_API_KEY + RESEND_FROM_EMAIL in Vercel Environment Variables and AI Studio Secrets for instant email alerts.'}
               </p>
             )}
             {whatsappConfigured === false && (
               <p className="leading-relaxed text-[#10241C]/80">
-                <strong>WhatsApp to 0341-6313726 &amp; 0308-8402832:</strong>{' '}
-                Add CALLMEBOT_APIKEY_03416313726 &amp; CALLMEBOT_APIKEY_03088402832 (or WHATSAPP_CLOUD_TOKEN + WHATSAPP_PHONE_NUMBER_ID / ULTRAMSG_INSTANCE_ID + ULTRAMSG_TOKEN) in Vercel Environment Variables so notifications dispatch silently on every form submit.
+                <strong>
+                  Admin WhatsApp (0342-7314611) &amp; Secondary (0341-6313726,
+                  0308-8402832):
+                </strong>{' '}
+                Add CALLMEBOT_APIKEY_03427314611, CALLMEBOT_APIKEY_03416313726
+                &amp; CALLMEBOT_APIKEY_03088402832 (or WHATSAPP_CLOUD_TOKEN +
+                WHATSAPP_PHONE_NUMBER_ID / ULTRAMSG_INSTANCE_ID +
+                ULTRAMSG_TOKEN) in Vercel Environment Variables so WhatsApp
+                alerts dispatch silently on every registration.
               </p>
             )}
           </div>
@@ -1142,10 +1214,98 @@ export function AdminDashboardPage({onNavigate}: AdminDashboardPageProps) {
                 </p>
               </div>
             ) : (
-              <AdminChartsAndReports
-                submissions={submissions}
-                dailyStats={dailyStats}
-              />
+              <>
+                <AdminChartsAndReports
+                  submissions={submissions}
+                  dailyStats={dailyStats}
+                />
+
+                {/* Latest Registrations Snapshot (Newest First) */}
+                <div className="bg-white border border-[#0A2E22]/15 rounded-2xl p-5 sm:p-6 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h3 className="font-display text-2xl font-semibold text-[#0A2E22]">
+                        Latest Registrations (Newest First)
+                      </h3>
+                      <p className="text-xs sm:text-sm text-[#10241C]/65 tabular-nums">
+                        Total Registrations: {submissions.length} · Showing most recent submissions with contact &amp; village details
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGenderFilter('all');
+                        setActiveTab('registrations');
+                      }}
+                      className="min-h-[42px] px-4 text-xs sm:text-sm font-semibold text-[#FAF9F5] bg-[#0A2E22] hover:bg-[#134635] rounded-xl transition-colors cursor-pointer self-start sm:self-auto"
+                    >
+                      Open All Registrations ({submissions.length})
+                    </button>
+                  </div>
+
+                  {submissions.length === 0 ? (
+                    <p className="text-sm text-[#10241C]/65 py-6 text-center">
+                      No registrations submitted yet. New entries will appear here immediately.
+                    </p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse min-w-[760px]">
+                        <thead>
+                          <tr className="border-b border-[#0A2E22]/15 text-[11px] uppercase tracking-wider text-[#10241C]/60">
+                            <th className="py-2.5 pr-3 font-semibold">Name</th>
+                            <th className="py-2.5 px-3 font-semibold">Phone Number</th>
+                            <th className="py-2.5 px-3 font-semibold">WhatsApp Number</th>
+                            <th className="py-2.5 px-3 font-semibold">District</th>
+                            <th className="py-2.5 px-3 font-semibold">Tehsil</th>
+                            <th className="py-2.5 px-3 font-semibold">Village</th>
+                            <th className="py-2.5 pl-3 font-semibold text-right">Registration Date</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#0A2E22]/10 text-xs sm:text-sm">
+                          {submissions.slice(0, 12).map((item) => (
+                            <tr
+                              key={item.id}
+                              onClick={() => {
+                                setSelectedId(item.id);
+                                setMobileDetailOpen(true);
+                                setActiveTab('registrations');
+                              }}
+                              className="hover:bg-[#FAF9F5] cursor-pointer transition-colors"
+                            >
+                              <td className="py-3 pr-3">
+                                <div className="font-semibold text-[#0A2E22]">
+                                  {item.displayName}
+                                </div>
+                                <div className="text-[11px] text-[#7A1724] tabular-nums">
+                                  {item.id} · {item.gender === 'bride' ? 'Bride' : 'Groom'} ({item.age} yrs)
+                                </div>
+                              </td>
+                              <td className="py-3 px-3 font-medium text-[#10241C] tabular-nums whitespace-nowrap">
+                                {item.guardianPhone}
+                              </td>
+                              <td className="py-3 px-3 font-medium text-[#0A2E22] tabular-nums whitespace-nowrap">
+                                {item.whatsappNumber}
+                              </td>
+                              <td className="py-3 px-3 text-[#10241C]/85">
+                                {item.district}
+                              </td>
+                              <td className="py-3 px-3 text-[#10241C]/85">
+                                {item.tehsil}
+                              </td>
+                              <td className="py-3 px-3 text-[#10241C]/85">
+                                {item.village}
+                              </td>
+                              <td className="py-3 pl-3 text-right text-xs text-[#10241C]/70 tabular-nums whitespace-nowrap">
+                                {new Date(item.createdAtMs).toLocaleString()}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </>
             )}
           </div>
         )}

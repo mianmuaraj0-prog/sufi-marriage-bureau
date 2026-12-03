@@ -31,12 +31,20 @@ export interface RegistrationNotificationPayload {
 export interface EmailNotificationResult {
   ok: boolean;
   delivered: boolean;
-  provider?: 'smtp' | 'resend';
+  provider?: 'smtp' | 'resend' | 'web3forms';
   reason?: 'email_not_configured' | 'delivery_failed' | 'invalid_payload';
   message?: string;
 }
 
 export const DEFAULT_ADMIN_EMAIL = 'mianmuaraj0@gmail.com';
+
+export function resolveAdminNotificationEmail(): string {
+  const candidate = process.env.ADMIN_NOTIFICATION_EMAIL?.trim() || '';
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(candidate)) {
+    return candidate;
+  }
+  return DEFAULT_ADMIN_EMAIL;
+}
 
 function escapeHtml(value: unknown): string {
   return String(value ?? '')
@@ -72,12 +80,15 @@ export function getEmailTransportDiagnostics() {
   );
   const hasResend = Boolean(process.env.RESEND_API_KEY?.trim());
   const hasVerifiedResendFrom = Boolean(process.env.RESEND_FROM_EMAIL?.trim());
+  const hasWeb3Forms = Boolean(process.env.WEB3FORMS_ACCESS_KEY?.trim());
   return {
-    emailConfigured: hasSmtp || hasResend,
-    emailReady: hasSmtp || (hasResend && hasVerifiedResendFrom),
+    emailConfigured: hasSmtp || hasResend || hasWeb3Forms,
+    emailReady:
+      hasSmtp || hasWeb3Forms || (hasResend && hasVerifiedResendFrom),
     hasSmtp,
     hasResend,
     hasVerifiedResendFrom,
+    hasWeb3Forms,
   };
 }
 
@@ -181,8 +192,7 @@ export async function sendRegistrationNotificationEmail(
     };
   }
 
-  const recipientEmail =
-    process.env.ADMIN_NOTIFICATION_EMAIL?.trim() || DEFAULT_ADMIN_EMAIL;
+  const recipientEmail = resolveAdminNotificationEmail();
   const genderLabel = payload.gender === 'bride' ? 'Bride Profile' : 'Groom Profile';
   const waDigits = toWhatsAppDigits(payload.whatsappNumber);
   const replyWaText = encodeURIComponent(
@@ -357,28 +367,86 @@ export async function sendRegistrationNotificationEmail(
 
       if (!response.ok) {
         const errText = await response.text();
-        console.error('Resend API delivery failed:', errText);
+        console.error('Resend API delivery failed:', response.status, errText);
+        let parsedErrMsg = '';
+        try {
+          const parsed = JSON.parse(errText) as {message?: string};
+          parsedErrMsg = parsed.message ? ` (${parsed.message})` : '';
+        } catch {
+          // Ignore non-JSON body
+        }
         const needsDomain = !customFrom && response.status === 403;
+        if (!process.env.WEB3FORMS_ACCESS_KEY?.trim()) {
+          return {
+            ok: true,
+            delivered: false,
+            provider: 'resend',
+            reason: 'delivery_failed',
+            message: needsDomain
+              ? `Resend requires a verified RESEND_FROM_EMAIL domain or Gmail SMTP credentials${parsedErrMsg}.`
+              : `Resend API rejected request [${response.status}]${parsedErrMsg}. Configure Gmail SMTP_USER + SMTP_PASS or a valid RESEND_API_KEY.`,
+          };
+        }
+      } else {
+        return {ok: true, delivered: true, provider: 'resend'};
+      }
+    } catch (err) {
+      console.error('Resend API request failed:', err);
+      if (!process.env.WEB3FORMS_ACCESS_KEY?.trim()) {
         return {
           ok: true,
           delivered: false,
           provider: 'resend',
           reason: 'delivery_failed',
-          message: needsDomain
-            ? 'Resend requires a verified RESEND_FROM_EMAIL domain or SMTP_USER/SMTP_PASS credentials.'
-            : 'Email delivery failed on Resend transport.',
+          message: 'Email request timed out or failed on Resend transport.',
         };
       }
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
-      return {ok: true, delivered: true, provider: 'resend'};
-    } catch (err) {
-      console.error('Resend API request failed:', err);
+  const web3formsKey = process.env.WEB3FORMS_ACCESS_KEY?.trim();
+  if (web3formsKey) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    try {
+      const response = await fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          access_key: web3formsKey,
+          subject,
+          from_name: 'Sufi Marriage Bureau',
+          email: payload.guardianEmail || recipientEmail,
+          message: textBody,
+        }),
+      });
+      if (response.ok) {
+        const resultJson = (await response.json()) as {success?: boolean};
+        if (resultJson.success) {
+          return {ok: true, delivered: true, provider: 'web3forms'};
+        }
+      }
       return {
         ok: true,
         delivered: false,
-        provider: 'resend',
+        provider: 'web3forms',
         reason: 'delivery_failed',
-        message: 'Email request timed out or failed.',
+        message: 'Web3Forms email delivery failed.',
+      };
+    } catch (err) {
+      console.error('Web3Forms delivery failed:', err);
+      return {
+        ok: true,
+        delivered: false,
+        provider: 'web3forms',
+        reason: 'delivery_failed',
+        message: 'Web3Forms email request timed out or failed.',
       };
     } finally {
       clearTimeout(timer);
@@ -396,7 +464,7 @@ export async function sendRegistrationNotificationEmail(
 export interface CombinedBureauNotificationResult {
   ok: boolean;
   delivered: boolean;
-  provider?: 'smtp' | 'resend';
+  provider?: 'smtp' | 'resend' | 'web3forms';
   reason?: 'email_not_configured' | 'delivery_failed' | 'invalid_payload';
   message?: string;
   emailDelivered: boolean;

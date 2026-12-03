@@ -18,11 +18,17 @@ interface BureauWhatsAppTarget {
   local: string;
   international: string;
   callmebotEnvKey:
+    | 'CALLMEBOT_APIKEY_03427314611'
     | 'CALLMEBOT_APIKEY_03416313726'
     | 'CALLMEBOT_APIKEY_03088402832';
 }
 
 export const BUREAU_WHATSAPP_TARGETS: readonly BureauWhatsAppTarget[] = [
+  {
+    local: '03427314611',
+    international: '923427314611',
+    callmebotEnvKey: 'CALLMEBOT_APIKEY_03427314611',
+  },
   {
     local: '03416313726',
     international: '923416313726',
@@ -50,7 +56,8 @@ export function isWhatsAppDeliveryConfigured(): boolean {
       process.env.ULTRAMSG_TOKEN?.trim()
   );
   const hasCallMeBot = Boolean(
-    process.env.CALLMEBOT_APIKEY_03416313726?.trim() ||
+    process.env.CALLMEBOT_APIKEY_03427314611?.trim() ||
+      process.env.CALLMEBOT_APIKEY_03416313726?.trim() ||
       process.env.CALLMEBOT_APIKEY_03088402832?.trim()
   );
   return hasMeta || hasTwilio || hasUltraMsg || hasCallMeBot;
